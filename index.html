@@ -1,0 +1,2105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Qwixx Live — Multiplayer 3D Dice & Scorecard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: #0b1120;
+      --bg-felt: #131c31;
+      --card-bg: rgba(30, 41, 59, 0.86);
+      --card-border: rgba(255, 255, 255, 0.14);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --gold: #fbbf24;
+
+      --qx-red: #dc2626;
+      --qx-red-light: #fee2e2;
+      --qx-red-dark: #7f1d1d;
+
+      --qx-yellow: #eab308;
+      --qx-yellow-light: #fef9c3;
+      --qx-yellow-dark: #713f12;
+
+      --qx-green: #16a34a;
+      --qx-green-light: #dcfce7;
+      --qx-green-dark: #14532d;
+
+      --qx-blue: #2563eb;
+      --qx-blue-light: #dbeafe;
+      --qx-blue-dark: #1e3a8a;
+
+      --die-size: 56px;
+      --die-half: 28px;
+    }
+
+    @media (max-width: 390px) {
+      :root {
+        --die-size: 50px;
+        --die-half: 25px;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      min-height: 100dvh;
+      width: 100%;
+      background: radial-gradient(circle at 50% 0%, #1e293b 0%, var(--bg-deep) 78%);
+      color: var(--text-main);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-right));
+    }
+
+    /* Lock viewport height only during active gameplay so Home & Lobby always scroll naturally */
+    body.in-game {
+      height: 100dvh;
+      overflow: hidden;
+      padding-bottom: max(6px, env(safe-area-inset-bottom));
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    body.in-game .app-shell {
+      height: 100%;
+      min-height: 0;
+      gap: 6px;
+    }
+
+    /* Top Header */
+    .topbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+      gap: 6px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-logo {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      background: linear-gradient(135deg, #fff 15%, #fde047 55%, #f97316 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .mode-pill {
+      font-size: 0.66rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+    }
+
+    .mode-pill.online {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.4);
+      color: #86efac;
+    }
+
+    .mode-pill.unconfigured {
+      background: rgba(251, 191, 36, 0.16);
+      border-color: rgba(251, 191, 36, 0.4);
+      color: #fde68a;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-main);
+      border-radius: 10px;
+      height: 34px;
+      padding: 0 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .icon-btn:active { transform: scale(0.94); }
+
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 16px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+      width: 100%;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Home / Lobby Forms */
+    .hero-title {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.35rem;
+      margin-bottom: 4px;
+      color: #fff;
+    }
+
+    .hero-sub {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+      margin-bottom: 14px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .input-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .text-input {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: #fff;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .text-input:focus { border-color: var(--gold); }
+
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 13px;
+      padding: 13px 16px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.02rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(234, 88, 12, 0.32);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+    }
+
+    .btn-green {
+      background: linear-gradient(135deg, #22c55e 0%, #15803d 100%);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(22, 163, 74, 0.32);
+    }
+
+    .btn-small {
+      padding: 9px 12px;
+      font-size: 0.86rem;
+      border-radius: 11px;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 14px 0;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .join-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .code-input {
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      font-family: 'Fredoka', sans-serif;
+      text-align: center;
+      font-size: 1.12rem;
+    }
+
+    .status-banner {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+
+    .status-banner.info {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+    }
+
+    .invite-fallback-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 0.76rem;
+      color: #e2e8f0;
+      word-break: break-all;
+    }
+
+    /* Lobby */
+    .qr-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 15px;
+      padding: 12px;
+      margin: 10px 0 12px;
+      gap: 9px;
+    }
+
+    #qrcode {
+      background: #ffffff;
+      padding: 9px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .room-code-display {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--gold);
+    }
+
+    .player-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+
+    .player-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 11px;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    .badge-host {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.2);
+      color: #fde047;
+      border: 1px solid rgba(251, 191, 36, 0.4);
+    }
+
+    /* =========================================================================
+       PORTRAIT GAME LAYOUT: Natural Proportions (Dice Top, Compact Scorecard)
+       ========================================================================= */
+    #viewGame {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .game-side-col {
+      order: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .scorecard {
+      order: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 11px;
+      border-radius: 18px;
+    }
+
+    .turn-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 10px 12px;
+      border-radius: 16px;
+    }
+
+    .turn-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .turn-title {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1rem;
+      color: #fff;
+    }
+
+    .role-badge {
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .role-badge.roller {
+      background: rgba(251, 191, 36, 0.22);
+      color: #fde047;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+    }
+
+    .role-badge.watcher {
+      background: rgba(148, 163, 184, 0.18);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+
+    .player-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+    }
+
+    .p-pill {
+      flex: 1 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 9px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1.5px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .p-pill.active-turn {
+      border-color: var(--gold);
+      color: #fff;
+      background: rgba(251, 191, 36, 0.12);
+    }
+
+    .p-pill.viewing {
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.65);
+    }
+
+    .p-pill .done-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #475569;
+    }
+
+    .p-pill .done-dot.ready {
+      background: #22c55e;
+      box-shadow: 0 0 6px #22c55e;
+    }
+
+    /* 3D Dice Arena */
+    .dice-arena {
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, #1e3a2f 0%, #0f241d 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 13px 10px;
+      box-shadow: inset 0 3px 16px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .dice-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px 18px;
+      justify-items: center;
+      align-items: center;
+      width: 100%;
+      max-width: 300px;
+    }
+
+    .die-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: opacity 0.2s ease, filter 0.2s ease, transform 0.2s ease;
+    }
+
+    .die-slot.dimmed {
+      opacity: 0.34;
+      filter: grayscale(0.8) brightness(0.76);
+      transform: scale(0.93);
+    }
+
+    .die-slot.locked-out {
+      opacity: 0.18;
+      filter: grayscale(1);
+    }
+
+    .die-tag {
+      font-size: 0.62rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.74);
+    }
+
+    .scene {
+      width: var(--die-size);
+      height: var(--die-size);
+      perspective: 400px;
+    }
+
+    .cube {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .cube.rolling {
+      animation: tumble 0.5s linear infinite;
+    }
+
+    @keyframes tumble {
+      0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
+      50% { transform: rotateX(190deg) rotateY(220deg) rotateZ(90deg); }
+      100% { transform: rotateX(360deg) rotateY(360deg) rotateZ(360deg); }
+    }
+
+    .face {
+      position: absolute;
+      width: var(--die-size);
+      height: var(--die-size);
+      border-radius: 11px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 8px;
+      gap: 2px;
+      backface-visibility: hidden;
+      box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.45), inset 0 -2px 5px rgba(0, 0, 0, 0.28);
+    }
+
+    .face-1 { transform: rotateY(0deg) translateZ(var(--die-half)); }
+    .face-6 { transform: rotateY(180deg) translateZ(var(--die-half)); }
+    .face-3 { transform: rotateY(90deg) translateZ(var(--die-half)); }
+    .face-4 { transform: rotateY(-90deg) translateZ(var(--die-half)); }
+    .face-2 { transform: rotateX(90deg) translateZ(var(--die-half)); }
+    .face-5 { transform: rotateX(-90deg) translateZ(var(--die-half)); }
+
+    .die-white .face { background: linear-gradient(145deg, #ffffff 0%, #e2e8f0 100%); border: 1.5px solid #cbd5e1; }
+    .die-white .pip { background: #0f172a; }
+    .die-red .face { background: linear-gradient(145deg, #ef4444 0%, #b91c1c 100%); border: 1.5px solid #fca5a5; }
+    .die-red .pip { background: #ffffff; }
+    .die-yellow .face { background: linear-gradient(145deg, #facc15 0%, #ca8a04 100%); border: 1.5px solid #fef08a; }
+    .die-yellow .pip { background: #1e293b; }
+    .die-green .face { background: linear-gradient(145deg, #22c55e 0%, #15803d 100%); border: 1.5px solid #86efac; }
+    .die-green .pip { background: #ffffff; }
+    .die-blue .face { background: linear-gradient(145deg, #3b82f6 0%, #1d4ed8 100%); border: 1.5px solid #93c5fd; }
+    .die-blue .pip { background: #ffffff; }
+
+    .pip {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      align-self: center;
+      justify-self: center;
+    }
+
+    @media (max-width: 390px) {
+      .pip { width: 7.5px; height: 7.5px; }
+      .face { padding: 6.5px; border-radius: 10px; }
+    }
+
+    .sums-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 5px;
+      width: 100%;
+    }
+
+    .sum-chip {
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .sum-chip.white { background: #f8fafc; color: #0f172a; }
+    .sum-chip.red { background: var(--qx-red); color: #fff; }
+    .sum-chip.yellow { background: var(--qx-yellow); color: #1e293b; }
+    .sum-chip.green { background: var(--qx-green); color: #fff; }
+    .sum-chip.blue { background: var(--qx-blue); color: #fff; }
+    .sum-chip.disabled { opacity: 0.32; }
+
+    /* Portrait Scorecard Cells */
+    #scoreRows {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .qx-row {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 3px;
+      padding: 4px;
+      border-radius: 11px;
+    }
+
+    .qx-row.red { background: var(--qx-red); }
+    .qx-row.yellow { background: var(--qx-yellow); }
+    .qx-row.green { background: var(--qx-green); }
+    .qx-row.blue { background: var(--qx-blue); }
+
+    .qx-cell {
+      aspect-ratio: 1 / 1.15;
+      border-radius: 7px;
+      border: none;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: default;
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+
+    @media (max-width: 380px) {
+      .qx-cell { font-size: 0.78rem; border-radius: 5px; }
+    }
+
+    .qx-row.red .qx-cell { background: var(--qx-red-light); color: var(--qx-red-dark); }
+    .qx-row.yellow .qx-cell { background: var(--qx-yellow-light); color: var(--qx-yellow-dark); }
+    .qx-row.green .qx-cell { background: var(--qx-green-light); color: var(--qx-green-dark); }
+    .qx-row.blue .qx-cell { background: var(--qx-blue-light); color: var(--qx-blue-dark); }
+
+    .qx-cell.skipped { opacity: 0.4; }
+
+    .qx-cell.marked {
+      background: #0f172a !important;
+      color: #ffffff !important;
+    }
+
+    .qx-cell.marked::after {
+      content: '✕';
+      position: absolute;
+      font-size: 1.08rem;
+      color: #fbbf24;
+      font-weight: 800;
+    }
+
+    .qx-cell.selectable {
+      cursor: pointer;
+      box-shadow: 0 0 0 2.5px #ffffff, 0 0 12px rgba(255, 255, 255, 0.95);
+      transform: scale(1.05);
+      z-index: 2;
+      animation: pulseCell 1.15s ease-in-out infinite;
+    }
+
+    @keyframes pulseCell {
+      0%, 100% { transform: scale(1.03); }
+      50% { transform: scale(1.09); }
+    }
+
+    .qx-cell.lock-cell { font-size: 0.84rem; }
+
+    /* Penalties & Score Footer */
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .penalties-box {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pen-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .pen-slot {
+      width: 25px;
+      height: 25px;
+      border-radius: 6px;
+      border: 1.5px solid rgba(248, 113, 113, 0.45);
+      background: rgba(15, 23, 42, 0.7);
+      color: #f87171;
+      font-weight: 800;
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pen-slot.filled {
+      background: rgba(239, 68, 68, 0.28);
+      border-color: #ef4444;
+    }
+
+    .score-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      padding: 5px 11px;
+      border-radius: 11px;
+    }
+
+    .score-pill span:first-child {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .score-pill strong {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.2rem;
+      color: var(--gold);
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 8px;
+    }
+
+    /* =========================================================================
+       LANDSCAPE MODE: Wide Scorecard on Left, Dice + Controls on Right
+       ========================================================================= */
+    @media (orientation: landscape) and (max-height: 620px) {
+      body.in-game {
+        height: 100dvh;
+        overflow: hidden;
+        padding: 4px 8px;
+      }
+
+      body.in-game .app-shell {
+        max-width: 100%;
+        height: 100%;
+        min-height: 0;
+        gap: 4px;
+      }
+
+      body.in-game .topbar {
+        padding: 0 2px;
+      }
+
+      body.in-game .brand-logo {
+        font-size: 1.15rem;
+      }
+
+      body.in-game .icon-btn {
+        height: 26px;
+        font-size: 0.72rem;
+      }
+
+      #viewGame {
+        flex: 1 1 auto;
+        min-height: 0;
+        flex-direction: row;
+        align-items: stretch;
+        gap: 10px;
+      }
+
+      .scorecard {
+        order: 1;
+        flex: 1 1 68%;
+        min-height: 0;
+        padding: 7px 9px;
+        justify-content: space-between;
+      }
+
+      #scoreRows {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: grid;
+        grid-template-rows: repeat(4, 1fr);
+        gap: 5px;
+      }
+
+      .qx-row {
+        height: 100%;
+        min-height: 0;
+        align-items: center;
+      }
+
+      .qx-cell {
+        aspect-ratio: auto;
+        height: 100%;
+        max-height: 54px;
+        font-size: clamp(0.95rem, 2.5vh, 1.3rem);
+        border-radius: 7px;
+      }
+
+      .game-side-col {
+        order: 2;
+        flex: 0 0 265px;
+        min-height: 0;
+        justify-content: space-between;
+        gap: 5px;
+      }
+
+      .turn-bar {
+        padding: 6px 9px;
+        gap: 4px;
+      }
+
+      .turn-title {
+        font-size: 0.86rem;
+      }
+
+      .dice-arena {
+        flex: 1 1 auto;
+        min-height: 0;
+        padding: 6px;
+        gap: 5px;
+      }
+
+      .dice-grid {
+        --die-size: 40px;
+        --die-half: 20px;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px 8px;
+        max-width: 220px;
+      }
+
+      .pip {
+        width: 6px;
+        height: 6px;
+      }
+
+      .face {
+        padding: 5px;
+        border-radius: 8px;
+      }
+
+      .game-side-col .btn {
+        padding: 8px 10px;
+        font-size: 0.85rem;
+        border-radius: 10px;
+      }
+    }
+
+    /* Modal & Game Over */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .textarea-config {
+      width: 100%;
+      min-height: 120px;
+      background: #0f172a;
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 10px;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+    }
+
+    .standings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .standing-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-weight: 700;
+    }
+
+    .standing-row.winner {
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.14);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">QWIXX</div>
+        <span id="connBadge" class="mode-pill">Local</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnSound" class="icon-btn" title="Toggle Sound">🔊</button>
+        <button id="btnDbConfig" class="icon-btn" title="Firebase Database Settings">⚙️ DB</button>
+        <button id="btnLeave" class="icon-btn hidden" title="Leave Game">Exit</button>
+      </div>
+    </header>
+
+    <!-- HOME VIEW -->
+    <section id="viewHome" class="panel">
+      <h1 class="hero-title">Play Qwixx Together</h1>
+      <p class="hero-sub">Host a live multiplayer room with a scannable QR code, or play locally right on this device.</p>
+
+      <div class="input-group">
+        <label class="input-label" for="inputPlayerName">Your Name</label>
+        <input id="inputPlayerName" class="text-input" type="text" maxlength="16" placeholder="e.g., Scott" />
+      </div>
+
+      <button id="btnHostOnline" class="btn btn-primary">🌐 Host Multiplayer Game</button>
+
+      <div class="divider">Or Join Room</div>
+
+      <div class="join-row">
+        <input id="inputRoomCode" class="text-input code-input" type="text" maxlength="4" placeholder="CODE" />
+        <button id="btnJoinOnline" class="btn btn-green" style="width:auto; padding: 0 18px;">Join</button>
+      </div>
+
+      <div class="divider">Offline / Same Device</div>
+
+      <button id="btnStartLocal" class="btn btn-secondary">🎲 Solo / Pass &amp; Play (Offline)</button>
+
+      <div id="homeStatus" class="status-banner hidden"></div>
+    </section>
+
+    <!-- LOBBY VIEW -->
+    <section id="viewLobby" class="panel hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <h2 class="hero-title" style="margin-bottom:2px;">Game Lobby</h2>
+          <p class="hero-sub" style="margin-bottom:0;">Scan QR or enter room code to join</p>
+        </div>
+        <div class="room-code-display" id="lobbyRoomCode">----</div>
+      </div>
+
+      <div id="qrSection" class="qr-card">
+        <div id="qrcode"></div>
+        <button id="btnCopyLink" class="btn btn-secondary btn-small" style="width:auto;">📋 Copy Invite Link</button>
+        <div id="inviteLinkBox" class="invite-fallback-box hidden"></div>
+      </div>
+
+      <div class="input-label" style="margin-bottom:5px;">Players (<span id="lobbyCount">1</span>/6)</div>
+      <div id="lobbyPlayerList" class="player-list"></div>
+
+      <div id="localAddPlayerBox" class="hidden" style="margin-bottom:10px;">
+        <div class="join-row">
+          <input id="inputLocalFriend" class="text-input" type="text" maxlength="16" placeholder="Add local player name..." />
+          <button id="btnAddLocalPlayer" class="btn btn-secondary" style="width:auto; padding:0 14px;">+ Add</button>
+        </div>
+      </div>
+
+      <button id="btnStartGame" class="btn btn-green">▶ Start Qwixx Game</button>
+      <p id="waitingHostNote" class="hero-sub hidden" style="text-align:center; margin-top:8px; margin-bottom:0;">Waiting for host to start the game...</p>
+    </section>
+
+    <!-- GAME VIEW -->
+    <section id="viewGame" class="hidden">
+      <!-- Qwixx Scorecard -->
+      <div class="panel scorecard">
+        <div id="scoreRows"></div>
+
+        <div class="card-footer">
+          <div class="penalties-box">
+            <span class="pen-label">Penalties (-5):</span>
+            <div id="penaltySlots" style="display:flex; gap:4px;"></div>
+          </div>
+          <div class="score-pill">
+            <span>Total</span>
+            <strong id="totalScoreDisplay">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Turn Status, Dice & Turn Controls -->
+      <div class="game-side-col">
+        <div class="panel turn-bar">
+          <div class="turn-header">
+            <div class="turn-title" id="turnHeadline">Player's Turn</div>
+            <span id="roleBadge" class="role-badge roller">Active Roller</span>
+          </div>
+          <div id="playerPills" class="player-pills"></div>
+        </div>
+
+        <div id="diceArena" class="dice-arena">
+          <div class="dice-grid" id="diceGrid"></div>
+          <div id="sumsStrip" class="sums-strip hidden"></div>
+          <button id="btnRollDice" class="btn btn-primary" style="max-width:280px;">🎲 Roll All 6 Dice</button>
+          <p id="waitRollMsg" class="hero-sub hidden" style="margin:0; text-align:center; color:#cbd5e1; font-size:0.78rem;">Waiting for active roller...</p>
+        </div>
+
+        <div id="turnActions" class="action-row hidden">
+          <button id="btnUndo" class="btn btn-secondary btn-small" disabled>↩ Undo</button>
+          <button id="btnConfirmTurn" class="btn btn-green btn-small">✓ Done Marking</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAME OVER VIEW -->
+    <section id="viewGameOver" class="panel hidden">
+      <h2 class="hero-title" style="text-align:center; font-size:1.45rem;">🏆 Final Standings</h2>
+      <p id="gameOverReason" class="hero-sub" style="text-align:center;">Two rows locked!</p>
+      <div id="standingsList" class="standings-list"></div>
+      <div style="margin-top:12px;">
+        <button id="btnPlayAgain" class="btn btn-primary">🔄 Back to Home</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Firebase Config Modal -->
+  <div id="modalDb" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 class="hero-title" style="margin:0;">Firebase Realtime Database</h3>
+      <p class="hero-sub" style="margin:0;">Your project config is preloaded. You can override or reset it here if needed.</p>
+      <textarea id="textareaFbConfig" class="textarea-config" placeholder="Paste firebaseConfig object or JSON here..."></textarea>
+      <div id="dbModalStatus" class="status-banner info hidden"></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button id="btnCloseDb" class="btn btn-secondary btn-small">Cancel</button>
+        <button id="btnSaveDb" class="btn btn-green btn-small">Save &amp; Connect</button>
+      </div>
+      <button id="btnClearDb" class="btn btn-secondary btn-small" style="color:#fda4af;">Reset to Default Config</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import { getDatabase, ref, set, get, update, onValue, off } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyB9lxtI-AC_zUxq4_TWUCPqFODZpSrktN8",
+      authDomain: "qwixx-game-a811d.firebaseapp.com",
+      databaseURL: "https://qwixx-game-a811d-default-rtdb.firebaseio.com",
+      projectId: "qwixx-game-a811d",
+      storageBucket: "qwixx-game-a811d.firebasestorage.app",
+      messagingSenderId: "337648110867",
+      appId: "1:337648110867:web:284556f2ed75ca666ddee6"
+    };
+
+    const LS_CONFIG_KEY = 'qwixx_firebase_config_v1';
+    const LS_NAME_KEY = 'qwixx_player_name_v1';
+
+    let fbDb = null;
+    let fbReady = false;
+    let roomUnsub = null;
+
+    function loadFirebaseConfig() {
+      try {
+        const saved = localStorage.getItem(LS_CONFIG_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.databaseURL && parsed.apiKey) return parsed;
+        }
+      } catch (_) {}
+      return DEFAULT_FIREBASE_CONFIG;
+    }
+
+    function parseFlexibleConfig(rawText) {
+      const trimmed = rawText.trim();
+      if (!trimmed) return null;
+      try {
+        return JSON.parse(trimmed);
+      } catch (_) {
+        const objMatch = trimmed.match(/\{[\s\S]*\}/);
+        if (!objMatch) throw new Error('Could not find a config object { ... }.');
+        const jsonified = objMatch[0]
+          .replace(/\/\/.*$/gm, '')
+          .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+          .replace(/'/g, '"')
+          .replace(/,\s*}/g, '}');
+        return JSON.parse(jsonified);
+      }
+    }
+
+    async function initFirebase() {
+      const cfg = loadFirebaseConfig();
+      const badge = document.getElementById('connBadge');
+      if (!cfg || !cfg.databaseURL || !cfg.apiKey) {
+        fbReady = false;
+        badge.textContent = 'DB Setup Needed';
+        badge.className = 'mode-pill unconfigured';
+        return false;
+      }
+      try {
+        for (const existing of getApps()) {
+          await deleteApp(existing);
+        }
+        const app = initializeApp(cfg);
+        fbDb = getDatabase(app);
+        fbReady = true;
+        badge.textContent = 'Online Live';
+        badge.className = 'mode-pill online';
+        return true;
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        fbReady = false;
+        badge.textContent = 'DB Error';
+        badge.className = 'mode-pill unconfigured';
+        return false;
+      }
+    }
+
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function playTone(freq, duration = 0.08, type = 'triangle', gainVal = 0.08) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    function playDiceRollSound() {
+      [0, 75, 155, 240, 340, 460].forEach((delay, idx) => {
+        setTimeout(() => {
+          playTone(220 + Math.random() * 240 + idx * 25, 0.06, 'triangle', 0.09);
+        }, delay);
+      });
+    }
+
+    function playMarkSound() {
+      playTone(540, 0.07, 'sine', 0.1);
+      setTimeout(() => playTone(760, 0.1, 'sine', 0.09), 55);
+    }
+
+    const ROW_DEFS = [
+      { color: 'red', nums: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+      { color: 'yellow', nums: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+      { color: 'green', nums: [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2] },
+      { color: 'blue', nums: [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2] }
+    ];
+
+    const DICE_SPECS = [
+      { id: 'w1', color: 'white', label: 'White 1' },
+      { id: 'w2', color: 'white', label: 'White 2' },
+      { id: 'red', color: 'red', label: 'Red' },
+      { id: 'yellow', color: 'yellow', label: 'Yellow' },
+      { id: 'green', color: 'green', label: 'Green' },
+      { id: 'blue', color: 'blue', label: 'Blue' }
+    ];
+
+    const FACE_ROTATIONS = {
+      1: 'rotateX(0deg) rotateY(0deg)',
+      2: 'rotateX(-90deg) rotateY(0deg)',
+      3: 'rotateX(0deg) rotateY(-90deg)',
+      4: 'rotateX(0deg) rotateY(90deg)',
+      5: 'rotateX(90deg) rotateY(0deg)',
+      6: 'rotateX(180deg) rotateY(0deg)'
+    };
+
+    const PIP_LAYOUTS = {
+      1: [4],
+      2: [0, 8],
+      3: [0, 4, 8],
+      4: [0, 2, 6, 8],
+      5: [0, 2, 4, 6, 8],
+      6: [0, 2, 3, 5, 6, 8]
+    };
+
+    let state = {
+      mode: 'home',
+      roomCode: null,
+      myPlayerId: 'p_' + Math.random().toString(36).slice(2, 9),
+      viewingPlayerId: null,
+      isHost: false,
+      roomData: null,
+      lastAnimatedRollId: null,
+      turnBaseline: null,
+      usedWhiteAction: false,
+      usedColorAction: false
+    };
+
+    function freshCard() {
+      return { red: [], yellow: [], green: [], blue: [], penalties: 0 };
+    }
+
+    function createInitialRoom(code, hostId, hostName) {
+      return {
+        code,
+        status: 'lobby',
+        hostId,
+        turnIndex: 0,
+        phase: 'waiting_roll',
+        rollId: 0,
+        dice: { w1: 1, w2: 2, red: 3, yellow: 4, green: 5, blue: 6 },
+        lockedRows: { red: false, yellow: false, green: false, blue: false },
+        playerOrder: [hostId],
+        players: {
+          [hostId]: { id: hostId, name: hostName, doneMarking: false, card: freshCard() }
+        }
+      };
+    }
+
+    function buildDiceDOM() {
+      const grid = document.getElementById('diceGrid');
+      grid.innerHTML = '';
+      DICE_SPECS.forEach((spec) => {
+        const slot = document.createElement('div');
+        slot.className = 'die-slot';
+        slot.id = `slot-${spec.id}`;
+
+        const scene = document.createElement('div');
+        scene.className = 'scene';
+
+        const cube = document.createElement('div');
+        cube.className = `cube die-${spec.color}`;
+        cube.id = `cube-${spec.id}`;
+
+        [1, 2, 3, 4, 5, 6].forEach((num) => {
+          const face = document.createElement('div');
+          face.className = `face face-${num}`;
+          const activePips = PIP_LAYOUTS[num];
+          for (let i = 0; i < 9; i++) {
+            const cell = document.createElement('div');
+            if (activePips.includes(i)) cell.className = 'pip';
+            face.appendChild(cell);
+          }
+          cube.appendChild(face);
+        });
+
+        scene.appendChild(cube);
+        const tag = document.createElement('div');
+        tag.className = 'die-tag';
+        tag.textContent = spec.label;
+
+        slot.appendChild(scene);
+        slot.appendChild(tag);
+        grid.appendChild(slot);
+      });
+    }
+
+    function setDiceFaces(diceValues, animate = false) {
+      if (animate) {
+        playDiceRollSound();
+        if (navigator.vibrate) navigator.vibrate([25, 35, 25]);
+      }
+
+      DICE_SPECS.forEach((spec, idx) => {
+        const cube = document.getElementById(`cube-${spec.id}`);
+        if (!cube) return;
+        const val = diceValues[spec.id] || 1;
+        if (animate) {
+          cube.classList.add('rolling');
+          setTimeout(() => {
+            cube.classList.remove('rolling');
+            cube.style.transform = FACE_ROTATIONS[val];
+          }, 420 + idx * 65);
+        } else {
+          cube.classList.remove('rolling');
+          cube.style.transform = FACE_ROTATIONS[val];
+        }
+      });
+    }
+
+    function rowScore(count) {
+      return (count * (count + 1)) / 2;
+    }
+
+    function computePlayerScore(card) {
+      let total = 0;
+      ['red', 'yellow', 'green', 'blue'].forEach((c) => {
+        total += rowScore((card[c] || []).length);
+      });
+      total -= (card.penalties || 0) * 5;
+      return total;
+    }
+
+    function getValidTargetsForPlayer(room, playerId) {
+      const targets = { red: new Set(), yellow: new Set(), green: new Set(), blue: new Set() };
+      if (!room || room.phase !== 'marking') return targets;
+
+      const player = room.players[playerId];
+      if (!player || player.doneMarking) return targets;
+
+      const activeId = room.playerOrder[room.turnIndex];
+      const isRoller = playerId === activeId;
+      const d = room.dice;
+      const whiteSum = d.w1 + d.w2;
+
+      ROW_DEFS.forEach((row) => {
+        const c = row.color;
+        if (room.lockedRows && room.lockedRows[c]) return;
+
+        const marked = player.card[c] || [];
+        const rightmostIdx = marked.length
+          ? Math.max(...marked.map((n) => row.nums.indexOf(n)))
+          : -1;
+
+        const candidateSums = [];
+        if (!state.usedWhiteAction) candidateSums.push(whiteSum);
+        if (isRoller && !state.usedColorAction) {
+          candidateSums.push(d.w1 + d[c]);
+          candidateSums.push(d.w2 + d[c]);
+        }
+
+        candidateSums.forEach((sum) => {
+          const idx = row.nums.indexOf(sum);
+          if (idx === -1 || idx <= rightmostIdx) return;
+          if (idx === 10 && marked.length < 5) return;
+          targets[c].add(sum);
+        });
+      });
+
+      return targets;
+    }
+
+    function showView(viewId) {
+      ['viewHome', 'viewLobby', 'viewGame', 'viewGameOver'].forEach((id) => {
+        document.getElementById(id).classList.toggle('hidden', id !== viewId);
+      });
+      document.body.classList.toggle('in-game', viewId === 'viewGame');
+      document.getElementById('btnLeave').classList.toggle('hidden', viewId === 'viewHome');
+    }
+
+    function setHomeStatus(msg, isInfo = false) {
+      const el = document.getElementById('homeStatus');
+      if (!msg) {
+        el.classList.add('hidden');
+        return;
+      }
+      el.textContent = msg;
+      el.className = isInfo ? 'status-banner info' : 'status-banner';
+      el.classList.remove('hidden');
+    }
+
+    function renderLobby() {
+      const room = state.roomData;
+      if (!room) return;
+      showView('viewLobby');
+
+      document.getElementById('lobbyRoomCode').textContent = room.code;
+      const list = document.getElementById('lobbyPlayerList');
+      list.innerHTML = '';
+
+      const order = room.playerOrder || [];
+      document.getElementById('lobbyCount').textContent = order.length;
+
+      order.forEach((pid) => {
+        const p = room.players[pid];
+        if (!p) return;
+        const row = document.createElement('div');
+        row.className = 'player-chip';
+        row.innerHTML = `
+          <span>${escapeHtml(p.name)} ${pid === state.myPlayerId && state.mode === 'online' ? '(You)' : ''}</span>
+          ${pid === room.hostId ? '<span class="badge-host">Host</span>' : ''}
+        `;
+        list.appendChild(row);
+      });
+
+      const qrSection = document.getElementById('qrSection');
+      const localAddBox = document.getElementById('localAddPlayerBox');
+      const startBtn = document.getElementById('btnStartGame');
+      const waitNote = document.getElementById('waitingHostNote');
+
+      if (state.mode === 'online') {
+        qrSection.classList.remove('hidden');
+        localAddBox.classList.add('hidden');
+        const qrContainer = document.getElementById('qrcode');
+        if (qrContainer.dataset.code !== room.code) {
+          qrContainer.innerHTML = '';
+          if (typeof QRCode !== 'undefined') {
+            new QRCode(qrContainer, {
+              text: buildJoinUrl(room.code),
+              width: 148,
+              height: 148,
+              colorDark: '#0f172a',
+              colorLight: '#ffffff',
+              correctLevel: QRCode.CorrectLevel.M
+            });
+          } else {
+            qrContainer.textContent = `Room Code: ${room.code}`;
+          }
+          qrContainer.dataset.code = room.code;
+        }
+        startBtn.classList.toggle('hidden', !state.isHost);
+        waitNote.classList.toggle('hidden', state.isHost);
+      } else {
+        qrSection.classList.add('hidden');
+        localAddBox.classList.remove('hidden');
+        startBtn.classList.remove('hidden');
+        waitNote.classList.add('hidden');
+      }
+    }
+
+    function renderGame() {
+      const room = state.roomData;
+      if (!room) return;
+
+      if (room.status === 'finished') {
+        renderGameOver();
+        return;
+      }
+
+      showView('viewGame');
+
+      const order = room.playerOrder || [];
+      const activeId = order[room.turnIndex % order.length];
+      const activePlayer = room.players[activeId];
+
+      const currentViewerId = state.mode === 'local'
+        ? (state.viewingPlayerId || activeId)
+        : state.myPlayerId;
+
+      const viewerPlayer = room.players[currentViewerId] || activePlayer;
+      const isViewerActiveRoller = currentViewerId === activeId;
+
+      if (room.phase === 'marking' && (!state.turnBaseline || state.turnBaseline.rollId !== room.rollId || state.turnBaseline.playerId !== currentViewerId)) {
+        state.turnBaseline = {
+          rollId: room.rollId,
+          playerId: currentViewerId,
+          card: JSON.parse(JSON.stringify(viewerPlayer.card)),
+          lockedRows: JSON.parse(JSON.stringify(room.lockedRows || {}))
+        };
+        state.usedWhiteAction = false;
+        state.usedColorAction = false;
+      } else if (room.phase === 'waiting_roll') {
+        state.turnBaseline = null;
+        state.usedWhiteAction = false;
+        state.usedColorAction = false;
+      }
+
+      document.getElementById('turnHeadline').textContent = `${activePlayer ? activePlayer.name : 'Player'}'s Turn`;
+      const roleBadge = document.getElementById('roleBadge');
+      if (isViewerActiveRoller) {
+        roleBadge.textContent = '🎲 Active Roller';
+        roleBadge.className = 'role-badge roller';
+      } else {
+        roleBadge.textContent = '👀 White Only';
+        roleBadge.className = 'role-badge watcher';
+      }
+
+      const pillsEl = document.getElementById('playerPills');
+      pillsEl.innerHTML = '';
+      order.forEach((pid) => {
+        const p = room.players[pid];
+        if (!p) return;
+        const pill = document.createElement('div');
+        pill.className = 'p-pill' +
+          (pid === activeId ? ' active-turn' : '') +
+          (pid === currentViewerId ? ' viewing' : '');
+        const score = computePlayerScore(p.card);
+        pill.innerHTML = `
+          <span>${pid === activeId ? '🎲 ' : ''}${escapeHtml(p.name)} (${score})</span>
+          <span class="done-dot ${p.doneMarking ? 'ready' : ''}"></span>
+        `;
+        if (state.mode === 'local') {
+          pill.onclick = () => {
+            state.viewingPlayerId = pid;
+            renderGame();
+          };
+        }
+        pillsEl.appendChild(pill);
+      });
+
+      const shouldAnimate = room.rollId > 0 && state.lastAnimatedRollId !== room.rollId;
+      if (shouldAnimate) state.lastAnimatedRollId = room.rollId;
+      setDiceFaces(room.dice, shouldAnimate);
+
+      DICE_SPECS.forEach((spec) => {
+        const slot = document.getElementById(`slot-${spec.id}`);
+        if (!slot) return;
+        const isColored = spec.color !== 'white';
+        const isRowLocked = isColored && room.lockedRows && room.lockedRows[spec.color];
+
+        slot.classList.toggle('locked-out', Boolean(isRowLocked));
+        const dimForWatcher = isColored && !isViewerActiveRoller && room.phase === 'marking';
+        slot.classList.toggle('dimmed', dimForWatcher && !isRowLocked);
+      });
+
+      const btnRoll = document.getElementById('btnRollDice');
+      const waitRollMsg = document.getElementById('waitRollMsg');
+      const sumsStrip = document.getElementById('sumsStrip');
+
+      if (room.phase === 'waiting_roll') {
+        sumsStrip.classList.add('hidden');
+        if (isViewerActiveRoller) {
+          btnRoll.classList.remove('hidden');
+          waitRollMsg.classList.add('hidden');
+        } else {
+          btnRoll.classList.add('hidden');
+          waitRollMsg.classList.remove('hidden');
+        }
+      } else {
+        btnRoll.classList.add('hidden');
+        waitRollMsg.classList.add('hidden');
+        sumsStrip.classList.remove('hidden');
+
+        const d = room.dice;
+        const wSum = d.w1 + d.w2;
+        let chipsHtml = `<span class="sum-chip white ${state.usedWhiteAction ? 'disabled' : ''}">⚪ White: ${wSum}</span>`;
+        if (isViewerActiveRoller) {
+          ['red', 'yellow', 'green', 'blue'].forEach((c) => {
+            if (room.lockedRows && room.lockedRows[c]) return;
+            const s1 = d.w1 + d[c];
+            const s2 = d.w2 + d[c];
+            const label = s1 === s2 ? `${s1}` : `${s1}/${s2}`;
+            chipsHtml += `<span class="sum-chip ${c} ${state.usedColorAction ? 'disabled' : ''}">${label}</span>`;
+          });
+        }
+        sumsStrip.innerHTML = chipsHtml;
+      }
+
+      const validTargets = getValidTargetsForPlayer(room, currentViewerId);
+      const rowsEl = document.getElementById('scoreRows');
+      rowsEl.innerHTML = '';
+
+      ROW_DEFS.forEach((rowDef) => {
+        const c = rowDef.color;
+        const markedArr = viewerPlayer.card[c] || [];
+        const rightmostIdx = markedArr.length
+          ? Math.max(...markedArr.map((n) => rowDef.nums.indexOf(n)))
+          : -1;
+
+        const rowDiv = document.createElement('div');
+        rowDiv.className = `qx-row ${c}`;
+
+        rowDef.nums.forEach((num, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'qx-cell';
+          btn.textContent = num;
+
+          const isMarked = markedArr.includes(num);
+          const isSkipped = !isMarked && idx < rightmostIdx;
+          const isSelectable = validTargets[c].has(num);
+
+          if (isMarked) btn.classList.add('marked');
+          else if (isSkipped) btn.classList.add('skipped');
+
+          if (isSelectable) {
+            btn.classList.add('selectable');
+            btn.onclick = () => handleCellClick(c, num, idx === 10);
+          }
+          rowDiv.appendChild(btn);
+        });
+
+        const lockBtn = document.createElement('div');
+        lockBtn.className = 'qx-cell lock-cell';
+        const rowLocked = room.lockedRows && room.lockedRows[c];
+        if (markedArr.includes('LOCK')) lockBtn.classList.add('marked');
+        lockBtn.textContent = rowLocked ? '🔒' : '🔓';
+        rowDiv.appendChild(lockBtn);
+
+        rowsEl.appendChild(rowDiv);
+      });
+
+      const penContainer = document.getElementById('penaltySlots');
+      penContainer.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'pen-slot' + (i < (viewerPlayer.card.penalties || 0) ? ' filled' : '');
+        slot.textContent = i < (viewerPlayer.card.penalties || 0) ? '✕' : '';
+        penContainer.appendChild(slot);
+      }
+
+      document.getElementById('totalScoreDisplay').textContent = computePlayerScore(viewerPlayer.card);
+
+      const turnActions = document.getElementById('turnActions');
+      const btnUndo = document.getElementById('btnUndo');
+      const btnConfirm = document.getElementById('btnConfirmTurn');
+
+      if (room.phase === 'marking' && !viewerPlayer.doneMarking) {
+        turnActions.classList.remove('hidden');
+        const madeMove = state.usedWhiteAction || state.usedColorAction;
+        btnUndo.disabled = !madeMove;
+
+        if (isViewerActiveRoller && !madeMove) {
+          btnConfirm.textContent = '⚠️ Pass & Take -5';
+        } else {
+          btnConfirm.textContent = '✓ Done Marking';
+        }
+      } else {
+        turnActions.classList.add('hidden');
+      }
+    }
+
+    function renderGameOver() {
+      const room = state.roomData;
+      showView('viewGameOver');
+
+      const lockedCount = Object.values(room.lockedRows || {}).filter(Boolean).length;
+      document.getElementById('gameOverReason').textContent =
+        lockedCount >= 2 ? `${lockedCount} color rows were locked!` : 'A player reached 4 penalties!';
+
+      const ranked = (room.playerOrder || [])
+        .map((pid) => ({
+          id: pid,
+          name: room.players[pid].name,
+          score: computePlayerScore(room.players[pid].card)
+        }))
+        .sort((a, b) => b.score - a.score);
+
+      const list = document.getElementById('standingsList');
+      list.innerHTML = '';
+      ranked.forEach((entry, idx) => {
+        const row = document.createElement('div');
+        row.className = 'standing-row' + (idx === 0 ? ' winner' : '');
+        row.innerHTML = `
+          <span>${idx === 0 ? '👑 ' : `#${idx + 1} `}${escapeHtml(entry.name)}</span>
+          <span style="font-family:'Fredoka',sans-serif; font-size:1.15rem; color:var(--gold);">${entry.score} pts</span>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    async function persistRoom(updatedRoom) {
+      state.roomData = updatedRoom;
+      if (state.mode === 'online' && fbReady && state.roomCode) {
+        await set(ref(fbDb, `qwixxRooms/${state.roomCode}`), updatedRoom);
+      } else {
+        if (updatedRoom.status === 'lobby') renderLobby();
+        else renderGame();
+      }
+    }
+
+    async function handleRollDice() {
+      const room = JSON.parse(JSON.stringify(state.roomData));
+      if (room.phase !== 'waiting_roll') return;
+
+      const nextDice = {};
+      DICE_SPECS.forEach((spec) => {
+        nextDice[spec.id] = Math.floor(Math.random() * 6) + 1;
+      });
+
+      room.dice = nextDice;
+      room.rollId = (room.rollId || 0) + 1;
+      room.phase = 'marking';
+      room.playerOrder.forEach((pid) => {
+        if (room.players[pid]) room.players[pid].doneMarking = false;
+      });
+
+      if (state.mode === 'local') {
+        state.viewingPlayerId = room.playerOrder[room.turnIndex % room.playerOrder.length];
+      }
+      await persistRoom(room);
+    }
+
+    function handleCellClick(color, num, isFinalNumber) {
+      const room = state.roomData;
+      const order = room.playerOrder;
+      const activeId = order[room.turnIndex % order.length];
+      const currentViewerId = state.mode === 'local' ? state.viewingPlayerId : state.myPlayerId;
+      const isRoller = currentViewerId === activeId;
+      const d = room.dice;
+      const whiteSum = d.w1 + d.w2;
+
+      const matchesWhite = !state.usedWhiteAction && num === whiteSum;
+      const matchesColor = isRoller && !state.usedColorAction && (num === d.w1 + d[color] || num === d.w2 + d[color]);
+
+      if (matchesWhite) state.usedWhiteAction = true;
+      else if (matchesColor) state.usedColorAction = true;
+      else return;
+
+      const player = room.players[currentViewerId];
+      if (!player.card[color]) player.card[color] = [];
+      player.card[color].push(num);
+
+      if (isFinalNumber) {
+        player.card[color].push('LOCK');
+        room.lockedRows[color] = true;
+      }
+
+      playMarkSound();
+      renderGame();
+    }
+
+    function handleUndo() {
+      if (!state.turnBaseline) return;
+      const room = state.roomData;
+      const pid = state.turnBaseline.playerId;
+      room.players[pid].card = JSON.parse(JSON.stringify(state.turnBaseline.card));
+      room.lockedRows = JSON.parse(JSON.stringify(state.turnBaseline.lockedRows));
+      state.usedWhiteAction = false;
+      state.usedColorAction = false;
+      renderGame();
+    }
+
+    async function handleConfirmTurn() {
+      const room = JSON.parse(JSON.stringify(state.roomData));
+      const order = room.playerOrder;
+      const activeId = order[room.turnIndex % order.length];
+      const currentViewerId = state.mode === 'local' ? state.viewingPlayerId : state.myPlayerId;
+      const isRoller = currentViewerId === activeId;
+      const madeMove = state.usedWhiteAction || state.usedColorAction;
+
+      if (isRoller && !madeMove) {
+        room.players[currentViewerId].card.penalties = (room.players[currentViewerId].card.penalties || 0) + 1;
+      }
+
+      room.players[currentViewerId].doneMarking = true;
+
+      const lockedCount = Object.values(room.lockedRows || {}).filter(Boolean).length;
+      const someoneMaxPenalties = order.some((pid) => (room.players[pid].card.penalties || 0) >= 4);
+
+      if (lockedCount >= 2 || someoneMaxPenalties) {
+        room.status = 'finished';
+        await persistRoom(room);
+        return;
+      }
+
+      if (state.mode === 'local') {
+        const nextUnmarked = order.find((pid) => !room.players[pid].doneMarking);
+        if (nextUnmarked) {
+          state.viewingPlayerId = nextUnmarked;
+          state.turnBaseline = null;
+          state.usedWhiteAction = false;
+          state.usedColorAction = false;
+          await persistRoom(room);
+          return;
+        }
+      }
+
+      if (order.every((pid) => room.players[pid].doneMarking)) {
+        room.turnIndex = (room.turnIndex + 1) % order.length;
+        room.phase = 'waiting_roll';
+        order.forEach((pid) => {
+          room.players[pid].doneMarking = false;
+        });
+        if (state.mode === 'local') {
+          state.viewingPlayerId = order[room.turnIndex];
+        }
+      }
+
+      await persistRoom(room);
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function buildJoinUrl(code) {
+      const url = new URL(window.location.href);
+      url.search = `?room=${encodeURIComponent(code)}`;
+      return url.toString();
+    }
+
+    function subscribeToRoom(code) {
+      if (roomUnsub) {
+        roomUnsub();
+        roomUnsub = null;
+      }
+      const roomRef = ref(fbDb, `qwixxRooms/${code}`);
+      onValue(roomRef, (snap) => {
+        const data = snap.val();
+        if (!data) return;
+        state.roomData = data;
+        if (data.status === 'lobby') renderLobby();
+        else renderGame();
+      });
+      roomUnsub = () => off(roomRef);
+    }
+
+    async function hostOnlineGame() {
+      setHomeStatus('');
+      const name = getPlayerName();
+      if (!fbReady && !(await initFirebase())) {
+        setHomeStatus('Firebase database is not configured yet. Tap "⚙️ DB" in the top right.');
+        return;
+      }
+
+      try {
+        setHomeStatus('Creating live room...', true);
+        const code = generateRoomCode();
+        const room = createInitialRoom(code, state.myPlayerId, name);
+        await set(ref(fbDb, `qwixxRooms/${code}`), room);
+
+        state.mode = 'online';
+        state.roomCode = code;
+        state.isHost = true;
+        state.roomData = room;
+        setHomeStatus('');
+        subscribeToRoom(code);
+      } catch (err) {
+        setHomeStatus(`Could not create room: ${err.message}`);
+      }
+    }
+
+    async function joinOnlineGame() {
+      setHomeStatus('');
+      const name = getPlayerName();
+      const code = document.getElementById('inputRoomCode').value.trim().toUpperCase();
+      if (code.length !== 4) {
+        setHomeStatus('Enter a 4-character room code to join.');
+        return;
+      }
+      if (!fbReady && !(await initFirebase())) {
+        setHomeStatus('Firebase database is not configured yet. Tap "⚙️ DB" in the top right.');
+        return;
+      }
+
+      try {
+        setHomeStatus(`Joining room ${code}...`, true);
+        const roomRef = ref(fbDb, `qwixxRooms/${code}`);
+        const snap = await get(roomRef);
+        if (!snap.exists()) {
+          setHomeStatus(`Room "${code}" was not found.`);
+          return;
+        }
+
+        const room = snap.val();
+        if (!room.players) room.players = {};
+        if (!room.playerOrder) room.playerOrder = [];
+
+        if (!room.players[state.myPlayerId]) {
+          if (room.status !== 'lobby') {
+            setHomeStatus('That game has already started.');
+            return;
+          }
+          room.players[state.myPlayerId] = {
+            id: state.myPlayerId,
+            name,
+            doneMarking: false,
+            card: freshCard()
+          };
+          room.playerOrder.push(state.myPlayerId);
+          await update(roomRef, {
+            players: room.players,
+            playerOrder: room.playerOrder
+          });
+        }
+
+        state.mode = 'online';
+        state.roomCode = code;
+        state.isHost = room.hostId === state.myPlayerId;
+        state.roomData = room;
+        setHomeStatus('');
+        subscribeToRoom(code);
+      } catch (err) {
+        setHomeStatus(`Join failed: ${err.message}`);
+      }
+    }
+
+    function startLocalGame() {
+      setHomeStatus('');
+      const name = getPlayerName();
+      const p1Id = 'local_1';
+      const p2Id = 'local_2';
+      const room = createInitialRoom('LOCAL', p1Id, name);
+      room.playerOrder.push(p2Id);
+      room.players[p2Id] = {
+        id: p2Id,
+        name: 'Player 2',
+        doneMarking: false,
+        card: freshCard()
+      };
+
+      state.mode = 'local';
+      state.roomCode = 'LOCAL';
+      state.myPlayerId = p1Id;
+      state.viewingPlayerId = p1Id;
+      state.isHost = true;
+      state.roomData = room;
+      renderLobby();
+    }
+
+    function getPlayerName() {
+      const input = document.getElementById('inputPlayerName');
+      const val = input.value.trim() || 'Player 1';
+      try {
+        localStorage.setItem(LS_NAME_KEY, val);
+      } catch (_) {}
+      return val;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    document.getElementById('btnHostOnline').onclick = hostOnlineGame;
+    document.getElementById('btnJoinOnline').onclick = joinOnlineGame;
+    document.getElementById('btnStartLocal').onclick = startLocalGame;
+
+    document.getElementById('btnAddLocalPlayer').onclick = () => {
+      const input = document.getElementById('inputLocalFriend');
+      const friendName = input.value.trim();
+      if (!friendName || !state.roomData) return;
+      const newId = 'local_' + (state.roomData.playerOrder.length + 1);
+      state.roomData.playerOrder.push(newId);
+      state.roomData.players[newId] = {
+        id: newId,
+        name: friendName,
+        doneMarking: false,
+        card: freshCard()
+      };
+      input.value = '';
+      renderLobby();
+    };
+
+    document.getElementById('btnStartGame').onclick = async () => {
+      if (!state.roomData) return;
+      const room = JSON.parse(JSON.stringify(state.roomData));
+      room.status = 'playing';
+      room.turnIndex = 0;
+      room.phase = 'waiting_roll';
+      if (state.mode === 'local') state.viewingPlayerId = room.playerOrder[0];
+      await persistRoom(room);
+    };
+
+    document.getElementById('btnCopyLink').onclick = async () => {
+      if (!state.roomCode) return;
+      const url = buildJoinUrl(state.roomCode);
+      const linkBox = document.getElementById('inviteLinkBox');
+      const btn = document.getElementById('btnCopyLink');
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(url);
+        } else {
+          throw new Error('Clipboard unavailable');
+        }
+        btn.textContent = '✅ Link Copied!';
+        linkBox.textContent = url;
+        linkBox.classList.remove('hidden');
+        setTimeout(() => { btn.textContent = '📋 Copy Invite Link'; }, 2000);
+      } catch (_) {
+        linkBox.textContent = `Invite URL: ${url}`;
+        linkBox.classList.remove('hidden');
+        btn.textContent = '📋 Link Shown Below';
+        setTimeout(() => { btn.textContent = '📋 Copy Invite Link'; }, 2000);
+      }
+    };
+
+    document.getElementById('btnRollDice').onclick = handleRollDice;
+    document.getElementById('btnUndo').onclick = handleUndo;
+    document.getElementById('btnConfirmTurn').onclick = handleConfirmTurn;
+
+    document.getElementById('btnSound').onclick = () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById('btnSound').textContent = soundEnabled ? '🔊' : '🔇';
+    };
+
+    const resetToHome = () => {
+      if (roomUnsub) {
+        roomUnsub();
+        roomUnsub = null;
+      }
+      state.roomData = null;
+      state.roomCode = null;
+      state.lastAnimatedRollId = null;
+      showView('viewHome');
+    };
+
+    document.getElementById('btnLeave').onclick = resetToHome;
+    document.getElementById('btnPlayAgain').onclick = resetToHome;
+
+    const modalDb = document.getElementById('modalDb');
+    const txtConfig = document.getElementById('textareaFbConfig');
+    const dbModalStatus = document.getElementById('dbModalStatus');
+
+    document.getElementById('btnDbConfig').onclick = () => {
+      const current = loadFirebaseConfig();
+      txtConfig.value = current ? JSON.stringify(current, null, 2) : '';
+      dbModalStatus.classList.add('hidden');
+      modalDb.classList.remove('hidden');
+    };
+
+    document.getElementById('btnCloseDb').onclick = () => modalDb.classList.add('hidden');
+
+    document.getElementById('btnSaveDb').onclick = async () => {
+      try {
+        const parsed = parseFlexibleConfig(txtConfig.value);
+        if (!parsed || !parsed.databaseURL || !parsed.apiKey) {
+          throw new Error('Config must include at least "apiKey" and "databaseURL".');
+        }
+        try {
+          localStorage.setItem(LS_CONFIG_KEY, JSON.stringify(parsed));
+        } catch (_) {}
+        if (await initFirebase()) {
+          dbModalStatus.textContent = 'Connected to Firebase Realtime Database!';
+          dbModalStatus.className = 'status-banner info';
+          dbModalStatus.classList.remove('hidden');
+          setTimeout(() => modalDb.classList.add('hidden'), 900);
+        }
+      } catch (err) {
+        dbModalStatus.textContent = err.message;
+        dbModalStatus.className = 'status-banner';
+        dbModalStatus.classList.remove('hidden');
+      }
+    };
+
+    document.getElementById('btnClearDb').onclick = async () => {
+      try {
+        localStorage.removeItem(LS_CONFIG_KEY);
+      } catch (_) {}
+      txtConfig.value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+      await initFirebase();
+      dbModalStatus.textContent = 'Reset to embedded default Firebase config.';
+      dbModalStatus.className = 'status-banner info';
+      dbModalStatus.classList.remove('hidden');
+    };
+
+    showView('viewHome');
+    buildDiceDOM();
+    setDiceFaces({ w1: 1, w2: 2, red: 3, yellow: 4, green: 5, blue: 6 }, false);
+
+    try {
+      const savedName = localStorage.getItem(LS_NAME_KEY);
+      if (savedName) document.getElementById('inputPlayerName').value = savedName;
+    } catch (_) {}
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramRoom = urlParams.get('room');
+    if (paramRoom) {
+      document.getElementById('inputRoomCode').value = paramRoom.toUpperCase().slice(0, 4);
+      setHomeStatus(`Room ${paramRoom.toUpperCase()} ready! Enter your name and tap Join.`, true);
+    }
+
+    initFirebase();
+  </script>
+</body>
+</html>
