@@ -453,11 +453,53 @@
       box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.65);
     }
 
+    .p-pill.is-done {
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #dcfce7;
+    }
+
+    .p-pill.is-pending {
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fef3c7;
+    }
+
+    .pill-status-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.66rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    .pill-status-tag.done {
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+    }
+
+    .pill-status-tag.pending {
+      background: rgba(251, 191, 36, 0.18);
+      color: #fde68a;
+    }
+
+    .pending-banner {
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: #fde68a;
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
+
     .p-pill .done-dot {
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: #475569;
+      background: #fbbf24;
     }
 
     .p-pill .done-dot.ready {
@@ -1016,6 +1058,7 @@
             <span id="roleBadge" class="role-badge roller">Active Roller</span>
           </div>
           <div id="playerPills" class="player-pills"></div>
+          <div id="pendingBanner" class="pending-banner hidden"></div>
         </div>
 
         <div id="diceArena" class="dice-arena">
@@ -1135,6 +1178,7 @@
 
     let soundEnabled = true;
     let audioCtx = null;
+    let gameOverSoundPlayed = false;
 
     function playTone(freq, duration = 0.08, type = 'triangle', gainVal = 0.08) {
       if (!soundEnabled) return;
@@ -1165,6 +1209,20 @@
     function playMarkSound() {
       playTone(540, 0.07, 'sine', 0.1);
       setTimeout(() => playTone(760, 0.1, 'sine', 0.09), 55);
+    }
+
+    function playGameOverSound() {
+      const fanfare = [
+        { freq: 523.25, delay: 0, dur: 0.14 },     // C5
+        { freq: 659.25, delay: 120, dur: 0.14 },   // E5
+        { freq: 783.99, delay: 240, dur: 0.14 },   // G5
+        { freq: 1046.50, delay: 380, dur: 0.36 },  // C6 ta-da!
+        { freq: 783.99, delay: 560, dur: 0.12 },   // G5
+        { freq: 1046.50, delay: 680, dur: 0.45 }   // C6 cheer flourish
+      ];
+      fanfare.forEach((n) => {
+        setTimeout(() => playTone(n.freq, n.dur, 'triangle', 0.12), n.delay);
+      });
     }
 
     const ROW_DEFS = [
@@ -1445,6 +1503,7 @@
         return;
       }
 
+      gameOverSoundPlayed = false;
       showView('viewGame');
 
       const order = room.playerOrder || [];
@@ -1494,17 +1553,30 @@
 
       const pillsEl = document.getElementById('playerPills');
       pillsEl.innerHTML = '';
+      const pendingNames = [];
+
       order.forEach((pid) => {
         const p = room.players[pid];
         if (!p) return;
+        const isDone = Boolean(p.doneMarking);
+        const showMarkingStatus = room.phase === 'marking';
+        if (showMarkingStatus && !isDone) {
+          pendingNames.push(p.name);
+        }
+
+        const statusBadgeHtml = showMarkingStatus
+          ? `<span class="pill-status-tag ${isDone ? 'done' : 'pending'}">${isDone ? '✓ Done' : '⏳ Pending'}</span>`
+          : `<span class="done-dot ${isDone ? 'ready' : ''}"></span>`;
+
         const pill = document.createElement('div');
         pill.className = 'p-pill' +
           (pid === activeId ? ' active-turn' : '') +
-          (pid === currentViewerId ? ' viewing' : '');
+          (pid === currentViewerId ? ' viewing' : '') +
+          (showMarkingStatus ? (isDone ? ' is-done' : ' is-pending') : '');
         const score = computePlayerScore(p.card);
         pill.innerHTML = `
           <span>${pid === activeId ? '🎲 ' : ''}${escapeHtml(p.name)} (${score})</span>
-          <span class="done-dot ${p.doneMarking ? 'ready' : ''}"></span>
+          ${statusBadgeHtml}
         `;
         if (state.mode === 'local') {
           pill.onclick = () => {
@@ -1514,6 +1586,14 @@
         }
         pillsEl.appendChild(pill);
       });
+
+      const pendingBanner = document.getElementById('pendingBanner');
+      if (room.phase === 'marking' && pendingNames.length > 0) {
+        pendingBanner.textContent = `⏳ Waiting on: ${pendingNames.join(', ')}`;
+        pendingBanner.classList.remove('hidden');
+      } else {
+        pendingBanner.classList.add('hidden');
+      }
 
       const shouldAnimate = room.rollId > 0 && state.lastAnimatedRollId !== room.rollId;
       if (shouldAnimate) state.lastAnimatedRollId = room.rollId;
@@ -1640,6 +1720,11 @@
     function renderGameOver() {
       const room = state.roomData;
       showView('viewGameOver');
+
+      if (!gameOverSoundPlayed) {
+        gameOverSoundPlayed = true;
+        playGameOverSound();
+      }
 
       const lockedCount = Object.values(room.lockedRows || {}).filter(Boolean).length;
       document.getElementById('gameOverReason').textContent =
@@ -1780,7 +1865,6 @@
           [`players/${myId}/doneMarking`]: true
         };
 
-        // Only lock a row if this player actually marked the final number in that row
         ['red', 'yellow', 'green', 'blue'].forEach((c) => {
           if (myCard[c].includes('LOCK')) {
             myUpdates[`lockedRows/${c}`] = true;
@@ -1794,7 +1878,6 @@
         state.usedWhiteAction = false;
         state.usedColorAction = false;
 
-        // Re-read fresh room state to see if all players are done marking
         const freshSnap = await get(roomRef);
         if (!freshSnap.exists()) return;
         const fresh = freshSnap.val();
@@ -1824,7 +1907,6 @@
         return;
       }
 
-      // Local Pass & Play mode
       const room = JSON.parse(JSON.stringify(state.roomData));
       const order = room.playerOrder;
       const activeId = order[room.turnIndex % order.length];
@@ -1893,7 +1975,6 @@
         const data = snap.val();
         if (!data) return;
 
-        // Preserve unconfirmed local card edits while still marking
         if (
           state.roomData &&
           state.hasLocalDraft &&
@@ -2112,6 +2193,7 @@
       state.roomCode = null;
       state.lastAnimatedRollId = null;
       state.hasLocalDraft = false;
+      gameOverSoundPlayed = false;
       showView('viewHome');
     };
 
