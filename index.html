@@ -12,8 +12,8 @@
     :root {
       --bg-deep: #0b1120;
       --bg-felt: #131c31;
-      --card-bg: rgba(30, 41, 59, 0.86);
-      --card-border: rgba(255, 255, 255, 0.14);
+      --card-bg: rgba(30, 41, 59, 0.84);
+      --card-border: rgba(255, 255, 255, 0.13);
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
       --gold: #fbbf24;
@@ -50,6 +50,7 @@
       margin: 0;
       padding: 0;
       -webkit-tap-highlight-color: transparent;
+      user-select: none;
     }
 
     html, body {
@@ -68,13 +69,6 @@
       padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-right));
     }
 
-    /* Lock viewport height only during active gameplay so Home & Lobby always scroll naturally */
-    body.in-game {
-      height: 100dvh;
-      overflow: hidden;
-      padding-bottom: max(6px, env(safe-area-inset-bottom));
-    }
-
     .app-shell {
       width: 100%;
       max-width: 520px;
@@ -83,13 +77,6 @@
       gap: 10px;
     }
 
-    body.in-game .app-shell {
-      height: 100%;
-      min-height: 0;
-      gap: 6px;
-    }
-
-    /* Top Header */
     .topbar {
       flex: 0 0 auto;
       display: flex;
@@ -167,34 +154,32 @@
       background: var(--card-bg);
       border: 1px solid var(--card-border);
       border-radius: 18px;
-      padding: 16px;
+      padding: 14px;
       backdrop-filter: blur(12px);
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
-      width: 100%;
     }
 
     .hidden { display: none !important; }
 
-    /* Home / Lobby Forms */
     .hero-title {
       font-family: 'Fredoka', sans-serif;
-      font-size: 1.35rem;
+      font-size: 1.32rem;
       margin-bottom: 4px;
       color: #fff;
     }
 
     .hero-sub {
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: var(--text-muted);
       line-height: 1.4;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .input-group {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      margin-bottom: 14px;
+      gap: 5px;
+      margin-bottom: 12px;
     }
 
     .input-label {
@@ -207,10 +192,10 @@
 
     .text-input {
       width: 100%;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      background: rgba(15, 23, 42, 0.85);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
       border-radius: 12px;
-      padding: 12px 14px;
+      padding: 11px 13px;
       color: #fff;
       font-family: inherit;
       font-size: 1rem;
@@ -267,7 +252,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      margin: 14px 0;
+      margin: 13px 0;
       color: var(--text-muted);
       font-size: 0.72rem;
       font-weight: 700;
@@ -279,7 +264,7 @@
       content: '';
       flex: 1;
       height: 1px;
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.12);
     }
 
     .join-row {
@@ -297,10 +282,10 @@
     }
 
     .status-banner {
-      margin-top: 12px;
-      padding: 10px 12px;
+      margin-top: 10px;
+      padding: 9px 11px;
       border-radius: 11px;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
       background: rgba(239, 68, 68, 0.16);
       border: 1px solid rgba(239, 68, 68, 0.35);
@@ -313,18 +298,6 @@
       color: #bae6fd;
     }
 
-    .invite-fallback-box {
-      margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      font-size: 0.76rem;
-      color: #e2e8f0;
-      word-break: break-all;
-    }
-
-    /* Lobby */
     .qr-card {
       display: flex;
       flex-direction: column;
@@ -384,9 +357,6 @@
       border: 1px solid rgba(251, 191, 36, 0.4);
     }
 
-    /* =========================================================================
-       PORTRAIT GAME LAYOUT: Natural Proportions (Dice Top, Compact Scorecard)
-       ========================================================================= */
     #viewGame {
       display: flex;
       flex-direction: column;
@@ -495,7 +465,6 @@
       box-shadow: 0 0 6px #22c55e;
     }
 
-    /* 3D Dice Arena */
     .dice-arena {
       position: relative;
       background: radial-gradient(circle at 50% 35%, #1e3a2f 0%, #0f241d 100%);
@@ -642,7 +611,6 @@
     .sum-chip.blue { background: var(--qx-blue); color: #fff; }
     .sum-chip.disabled { opacity: 0.32; }
 
-    /* Portrait Scorecard Cells */
     #scoreRows {
       display: flex;
       flex-direction: column;
@@ -716,7 +684,6 @@
 
     .qx-cell.lock-cell { font-size: 0.84rem; }
 
-    /* Penalties & Score Footer */
     .card-footer {
       display: flex;
       align-items: center;
@@ -786,9 +753,6 @@
       gap: 8px;
     }
 
-    /* =========================================================================
-       LANDSCAPE MODE: Wide Scorecard on Left, Dice + Controls on Right
-       ========================================================================= */
     @media (orientation: landscape) and (max-height: 620px) {
       body.in-game {
         height: 100dvh;
@@ -903,7 +867,6 @@
       }
     }
 
-    /* Modal & Game Over */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -965,7 +928,6 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Bar -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-logo">QWIXX</div>
@@ -978,7 +940,6 @@
       </div>
     </header>
 
-    <!-- HOME VIEW -->
     <section id="viewHome" class="panel">
       <h1 class="hero-title">Play Qwixx Together</h1>
       <p class="hero-sub">Host a live multiplayer room with a scannable QR code, or play locally right on this device.</p>
@@ -1004,7 +965,6 @@
       <div id="homeStatus" class="status-banner hidden"></div>
     </section>
 
-    <!-- LOBBY VIEW -->
     <section id="viewLobby" class="panel hidden">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <div>
@@ -1017,7 +977,6 @@
       <div id="qrSection" class="qr-card">
         <div id="qrcode"></div>
         <button id="btnCopyLink" class="btn btn-secondary btn-small" style="width:auto;">📋 Copy Invite Link</button>
-        <div id="inviteLinkBox" class="invite-fallback-box hidden"></div>
       </div>
 
       <div class="input-label" style="margin-bottom:5px;">Players (<span id="lobbyCount">1</span>/6)</div>
@@ -1034,9 +993,7 @@
       <p id="waitingHostNote" class="hero-sub hidden" style="text-align:center; margin-top:8px; margin-bottom:0;">Waiting for host to start the game...</p>
     </section>
 
-    <!-- GAME VIEW -->
     <section id="viewGame" class="hidden">
-      <!-- Qwixx Scorecard -->
       <div class="panel scorecard">
         <div id="scoreRows"></div>
 
@@ -1052,7 +1009,6 @@
         </div>
       </div>
 
-      <!-- Turn Status, Dice & Turn Controls -->
       <div class="game-side-col">
         <div class="panel turn-bar">
           <div class="turn-header">
@@ -1076,7 +1032,6 @@
       </div>
     </section>
 
-    <!-- GAME OVER VIEW -->
     <section id="viewGameOver" class="panel hidden">
       <h2 class="hero-title" style="text-align:center; font-size:1.45rem;">🏆 Final Standings</h2>
       <p id="gameOverReason" class="hero-sub" style="text-align:center;">Two rows locked!</p>
@@ -1087,7 +1042,6 @@
     </section>
   </div>
 
-  <!-- Firebase Config Modal -->
   <div id="modalDb" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3 class="hero-title" style="margin:0;">Firebase Realtime Database</h3>
@@ -1257,11 +1211,23 @@
       lastAnimatedRollId: null,
       turnBaseline: null,
       usedWhiteAction: false,
-      usedColorAction: false
+      usedColorAction: false,
+      hasLocalDraft: false
     };
 
     function freshCard() {
       return { red: [], yellow: [], green: [], blue: [], penalties: 0 };
+    }
+
+    function normalizeCard(rawCard) {
+      const c = rawCard || {};
+      return {
+        red: Array.isArray(c.red) ? [...c.red] : [],
+        yellow: Array.isArray(c.yellow) ? [...c.yellow] : [],
+        green: Array.isArray(c.green) ? [...c.green] : [],
+        blue: Array.isArray(c.blue) ? [...c.blue] : [],
+        penalties: Number(c.penalties || 0)
+      };
     }
 
     function createInitialRoom(code, hostId, hostName) {
@@ -1347,11 +1313,12 @@
     }
 
     function computePlayerScore(card) {
+      const c = normalizeCard(card);
       let total = 0;
-      ['red', 'yellow', 'green', 'blue'].forEach((c) => {
-        total += rowScore((card[c] || []).length);
+      ['red', 'yellow', 'green', 'blue'].forEach((col) => {
+        total += rowScore(c[col].length);
       });
-      total -= (card.penalties || 0) * 5;
+      total -= c.penalties * 5;
       return total;
     }
 
@@ -1362,16 +1329,17 @@
       const player = room.players[playerId];
       if (!player || player.doneMarking) return targets;
 
-      const activeId = room.playerOrder[room.turnIndex];
+      const activeId = room.playerOrder[room.turnIndex % room.playerOrder.length];
       const isRoller = playerId === activeId;
       const d = room.dice;
       const whiteSum = d.w1 + d.w2;
+      const card = normalizeCard(player.card);
 
       ROW_DEFS.forEach((row) => {
         const c = row.color;
         if (room.lockedRows && room.lockedRows[c]) return;
 
-        const marked = player.card[c] || [];
+        const marked = card[c];
         const rightmostIdx = marked.length
           ? Math.max(...marked.map((n) => row.nums.indexOf(n)))
           : -1;
@@ -1448,18 +1416,14 @@
         const qrContainer = document.getElementById('qrcode');
         if (qrContainer.dataset.code !== room.code) {
           qrContainer.innerHTML = '';
-          if (typeof QRCode !== 'undefined') {
-            new QRCode(qrContainer, {
-              text: buildJoinUrl(room.code),
-              width: 148,
-              height: 148,
-              colorDark: '#0f172a',
-              colorLight: '#ffffff',
-              correctLevel: QRCode.CorrectLevel.M
-            });
-          } else {
-            qrContainer.textContent = `Room Code: ${room.code}`;
-          }
+          new QRCode(qrContainer, {
+            text: buildJoinUrl(room.code),
+            width: 148,
+            height: 148,
+            colorDark: '#0f172a',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+          });
           qrContainer.dataset.code = room.code;
         }
         startBtn.classList.toggle('hidden', !state.isHost);
@@ -1492,21 +1456,30 @@
         : state.myPlayerId;
 
       const viewerPlayer = room.players[currentViewerId] || activePlayer;
+      if (viewerPlayer) {
+        viewerPlayer.card = normalizeCard(viewerPlayer.card);
+      }
       const isViewerActiveRoller = currentViewerId === activeId;
 
-      if (room.phase === 'marking' && (!state.turnBaseline || state.turnBaseline.rollId !== room.rollId || state.turnBaseline.playerId !== currentViewerId)) {
-        state.turnBaseline = {
-          rollId: room.rollId,
-          playerId: currentViewerId,
-          card: JSON.parse(JSON.stringify(viewerPlayer.card)),
-          lockedRows: JSON.parse(JSON.stringify(room.lockedRows || {}))
-        };
-        state.usedWhiteAction = false;
-        state.usedColorAction = false;
-      } else if (room.phase === 'waiting_roll') {
-        state.turnBaseline = null;
-        state.usedWhiteAction = false;
-        state.usedColorAction = false;
+      if (room.phase === 'marking' && !viewerPlayer.doneMarking) {
+        if (!state.turnBaseline || state.turnBaseline.rollId !== room.rollId || state.turnBaseline.playerId !== currentViewerId) {
+          state.turnBaseline = {
+            rollId: room.rollId,
+            playerId: currentViewerId,
+            card: JSON.parse(JSON.stringify(viewerPlayer.card)),
+            lockedRows: JSON.parse(JSON.stringify(room.lockedRows || {}))
+          };
+          state.usedWhiteAction = false;
+          state.usedColorAction = false;
+          state.hasLocalDraft = false;
+        }
+      } else if (room.phase === 'waiting_roll' || viewerPlayer.doneMarking) {
+        if (room.phase === 'waiting_roll') {
+          state.turnBaseline = null;
+          state.usedWhiteAction = false;
+          state.usedColorAction = false;
+        }
+        state.hasLocalDraft = false;
       }
 
       document.getElementById('turnHeadline').textContent = `${activePlayer ? activePlayer.name : 'Player'}'s Turn`;
@@ -1704,21 +1677,40 @@
     }
 
     async function handleRollDice() {
-      const room = JSON.parse(JSON.stringify(state.roomData));
-      if (room.phase !== 'waiting_roll') return;
+      if (!state.roomData || state.roomData.phase !== 'waiting_roll') return;
 
       const nextDice = {};
       DICE_SPECS.forEach((spec) => {
         nextDice[spec.id] = Math.floor(Math.random() * 6) + 1;
       });
 
+      if (state.mode === 'online' && fbReady && state.roomCode) {
+        const roomRef = ref(fbDb, `qwixxRooms/${state.roomCode}`);
+        const snap = await get(roomRef);
+        if (!snap.exists()) return;
+        const fresh = snap.val();
+        if (fresh.phase !== 'waiting_roll') return;
+
+        const nextRollId = (fresh.rollId || 0) + 1;
+        const patch = {
+          dice: nextDice,
+          rollId: nextRollId,
+          phase: 'marking'
+        };
+        (fresh.playerOrder || []).forEach((pid) => {
+          patch[`players/${pid}/doneMarking`] = false;
+        });
+        await update(roomRef, patch);
+        return;
+      }
+
+      const room = JSON.parse(JSON.stringify(state.roomData));
       room.dice = nextDice;
       room.rollId = (room.rollId || 0) + 1;
       room.phase = 'marking';
       room.playerOrder.forEach((pid) => {
         if (room.players[pid]) room.players[pid].doneMarking = false;
       });
-
       if (state.mode === 'local') {
         state.viewingPlayerId = room.playerOrder[room.turnIndex % room.playerOrder.length];
       }
@@ -1742,7 +1734,7 @@
       else return;
 
       const player = room.players[currentViewerId];
-      if (!player.card[color]) player.card[color] = [];
+      player.card = normalizeCard(player.card);
       player.card[color].push(num);
 
       if (isFinalNumber) {
@@ -1750,6 +1742,7 @@
         room.lockedRows[color] = true;
       }
 
+      state.hasLocalDraft = true;
       playMarkSound();
       renderGame();
     }
@@ -1762,14 +1755,80 @@
       room.lockedRows = JSON.parse(JSON.stringify(state.turnBaseline.lockedRows));
       state.usedWhiteAction = false;
       state.usedColorAction = false;
+      state.hasLocalDraft = false;
       renderGame();
     }
 
     async function handleConfirmTurn() {
+      if (!state.roomData) return;
+
+      if (state.mode === 'online' && fbReady && state.roomCode) {
+        const myId = state.myPlayerId;
+        const myCard = normalizeCard(state.roomData.players?.[myId]?.card);
+        const order = state.roomData.playerOrder || [];
+        const activeId = order[state.roomData.turnIndex % order.length];
+        const isRoller = myId === activeId;
+        const madeMove = state.usedWhiteAction || state.usedColorAction;
+
+        if (isRoller && !madeMove) {
+          myCard.penalties = (myCard.penalties || 0) + 1;
+        }
+
+        const roomRef = ref(fbDb, `qwixxRooms/${state.roomCode}`);
+        const myUpdates = {
+          [`players/${myId}/card`]: myCard,
+          [`players/${myId}/doneMarking`]: true
+        };
+
+        // Only lock a row if this player actually marked the final number in that row
+        ['red', 'yellow', 'green', 'blue'].forEach((c) => {
+          if (myCard[c].includes('LOCK')) {
+            myUpdates[`lockedRows/${c}`] = true;
+          }
+        });
+
+        await update(roomRef, myUpdates);
+
+        state.hasLocalDraft = false;
+        state.turnBaseline = null;
+        state.usedWhiteAction = false;
+        state.usedColorAction = false;
+
+        // Re-read fresh room state to see if all players are done marking
+        const freshSnap = await get(roomRef);
+        if (!freshSnap.exists()) return;
+        const fresh = freshSnap.val();
+        const freshOrder = fresh.playerOrder || [];
+        const freshPlayers = fresh.players || {};
+        const freshLocked = fresh.lockedRows || {};
+
+        const lockedCount = Object.values(freshLocked).filter(Boolean).length;
+        const someoneMaxPenalties = freshOrder.some((pid) => normalizeCard(freshPlayers[pid]?.card).penalties >= 4);
+
+        if (lockedCount >= 2 || someoneMaxPenalties) {
+          await update(roomRef, { status: 'finished' });
+          return;
+        }
+
+        const allDone = freshOrder.length > 0 && freshOrder.every((pid) => Boolean(freshPlayers[pid]?.doneMarking));
+        if (allDone) {
+          const advancePatch = {
+            turnIndex: ((fresh.turnIndex || 0) + 1) % freshOrder.length,
+            phase: 'waiting_roll'
+          };
+          freshOrder.forEach((pid) => {
+            advancePatch[`players/${pid}/doneMarking`] = false;
+          });
+          await update(roomRef, advancePatch);
+        }
+        return;
+      }
+
+      // Local Pass & Play mode
       const room = JSON.parse(JSON.stringify(state.roomData));
       const order = room.playerOrder;
       const activeId = order[room.turnIndex % order.length];
-      const currentViewerId = state.mode === 'local' ? state.viewingPlayerId : state.myPlayerId;
+      const currentViewerId = state.viewingPlayerId || activeId;
       const isRoller = currentViewerId === activeId;
       const madeMove = state.usedWhiteAction || state.usedColorAction;
 
@@ -1778,6 +1837,7 @@
       }
 
       room.players[currentViewerId].doneMarking = true;
+      state.hasLocalDraft = false;
 
       const lockedCount = Object.values(room.lockedRows || {}).filter(Boolean).length;
       const someoneMaxPenalties = order.some((pid) => (room.players[pid].card.penalties || 0) >= 4);
@@ -1788,16 +1848,14 @@
         return;
       }
 
-      if (state.mode === 'local') {
-        const nextUnmarked = order.find((pid) => !room.players[pid].doneMarking);
-        if (nextUnmarked) {
-          state.viewingPlayerId = nextUnmarked;
-          state.turnBaseline = null;
-          state.usedWhiteAction = false;
-          state.usedColorAction = false;
-          await persistRoom(room);
-          return;
-        }
+      const nextUnmarked = order.find((pid) => !room.players[pid].doneMarking);
+      if (nextUnmarked) {
+        state.viewingPlayerId = nextUnmarked;
+        state.turnBaseline = null;
+        state.usedWhiteAction = false;
+        state.usedColorAction = false;
+        await persistRoom(room);
+        return;
       }
 
       if (order.every((pid) => room.players[pid].doneMarking)) {
@@ -1806,9 +1864,7 @@
         order.forEach((pid) => {
           room.players[pid].doneMarking = false;
         });
-        if (state.mode === 'local') {
-          state.viewingPlayerId = order[room.turnIndex];
-        }
+        state.viewingPlayerId = order[room.turnIndex];
       }
 
       await persistRoom(room);
@@ -1836,6 +1892,22 @@
       onValue(roomRef, (snap) => {
         const data = snap.val();
         if (!data) return;
+
+        // Preserve unconfirmed local card edits while still marking
+        if (
+          state.roomData &&
+          state.hasLocalDraft &&
+          data.phase === 'marking' &&
+          data.rollId === state.roomData.rollId &&
+          state.roomData.players &&
+          state.roomData.players[state.myPlayerId] &&
+          data.players &&
+          data.players[state.myPlayerId] &&
+          !data.players[state.myPlayerId].doneMarking
+        ) {
+          data.players[state.myPlayerId].card = normalizeCard(state.roomData.players[state.myPlayerId].card);
+        }
+
         state.roomData = data;
         if (data.status === 'lobby') renderLobby();
         else renderGame();
@@ -1899,17 +1971,23 @@
             setHomeStatus('That game has already started.');
             return;
           }
+          const nextOrder = [...room.playerOrder, state.myPlayerId];
+          await update(roomRef, {
+            [`players/${state.myPlayerId}`]: {
+              id: state.myPlayerId,
+              name,
+              doneMarking: false,
+              card: freshCard()
+            },
+            playerOrder: nextOrder
+          });
           room.players[state.myPlayerId] = {
             id: state.myPlayerId,
             name,
             doneMarking: false,
             card: freshCard()
           };
-          room.playerOrder.push(state.myPlayerId);
-          await update(roomRef, {
-            players: room.players,
-            playerOrder: room.playerOrder
-          });
+          room.playerOrder = nextOrder;
         }
 
         state.mode = 'online';
@@ -1949,9 +2027,7 @@
     function getPlayerName() {
       const input = document.getElementById('inputPlayerName');
       const val = input.value.trim() || 'Player 1';
-      try {
-        localStorage.setItem(LS_NAME_KEY, val);
-      } catch (_) {}
+      localStorage.setItem(LS_NAME_KEY, val);
       return val;
     }
 
@@ -1983,6 +2059,20 @@
 
     document.getElementById('btnStartGame').onclick = async () => {
       if (!state.roomData) return;
+      if (state.mode === 'online' && fbReady && state.roomCode) {
+        const roomRef = ref(fbDb, `qwixxRooms/${state.roomCode}`);
+        const patch = {
+          status: 'playing',
+          turnIndex: 0,
+          phase: 'waiting_roll'
+        };
+        (state.roomData.playerOrder || []).forEach((pid) => {
+          patch[`players/${pid}/doneMarking`] = false;
+        });
+        await update(roomRef, patch);
+        return;
+      }
+
       const room = JSON.parse(JSON.stringify(state.roomData));
       room.status = 'playing';
       room.turnIndex = 0;
@@ -1994,23 +2084,13 @@
     document.getElementById('btnCopyLink').onclick = async () => {
       if (!state.roomCode) return;
       const url = buildJoinUrl(state.roomCode);
-      const linkBox = document.getElementById('inviteLinkBox');
-      const btn = document.getElementById('btnCopyLink');
       try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(url);
-        } else {
-          throw new Error('Clipboard unavailable');
-        }
+        await navigator.clipboard.writeText(url);
+        const btn = document.getElementById('btnCopyLink');
         btn.textContent = '✅ Link Copied!';
-        linkBox.textContent = url;
-        linkBox.classList.remove('hidden');
         setTimeout(() => { btn.textContent = '📋 Copy Invite Link'; }, 2000);
       } catch (_) {
-        linkBox.textContent = `Invite URL: ${url}`;
-        linkBox.classList.remove('hidden');
-        btn.textContent = '📋 Link Shown Below';
-        setTimeout(() => { btn.textContent = '📋 Copy Invite Link'; }, 2000);
+        prompt('Copy invite link:', url);
       }
     };
 
@@ -2031,6 +2111,7 @@
       state.roomData = null;
       state.roomCode = null;
       state.lastAnimatedRollId = null;
+      state.hasLocalDraft = false;
       showView('viewHome');
     };
 
@@ -2056,9 +2137,7 @@
         if (!parsed || !parsed.databaseURL || !parsed.apiKey) {
           throw new Error('Config must include at least "apiKey" and "databaseURL".');
         }
-        try {
-          localStorage.setItem(LS_CONFIG_KEY, JSON.stringify(parsed));
-        } catch (_) {}
+        localStorage.setItem(LS_CONFIG_KEY, JSON.stringify(parsed));
         if (await initFirebase()) {
           dbModalStatus.textContent = 'Connected to Firebase Realtime Database!';
           dbModalStatus.className = 'status-banner info';
@@ -2073,9 +2152,7 @@
     };
 
     document.getElementById('btnClearDb').onclick = async () => {
-      try {
-        localStorage.removeItem(LS_CONFIG_KEY);
-      } catch (_) {}
+      localStorage.removeItem(LS_CONFIG_KEY);
       txtConfig.value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
       await initFirebase();
       dbModalStatus.textContent = 'Reset to embedded default Firebase config.';
@@ -2083,14 +2160,11 @@
       dbModalStatus.classList.remove('hidden');
     };
 
-    showView('viewHome');
     buildDiceDOM();
     setDiceFaces({ w1: 1, w2: 2, red: 3, yellow: 4, green: 5, blue: 6 }, false);
 
-    try {
-      const savedName = localStorage.getItem(LS_NAME_KEY);
-      if (savedName) document.getElementById('inputPlayerName').value = savedName;
-    } catch (_) {}
+    const savedName = localStorage.getItem(LS_NAME_KEY);
+    if (savedName) document.getElementById('inputPlayerName').value = savedName;
 
     const urlParams = new URLSearchParams(window.location.search);
     const paramRoom = urlParams.get('room');
