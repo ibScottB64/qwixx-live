@@ -242,6 +242,12 @@
       box-shadow: 0 6px 18px rgba(22, 163, 74, 0.32);
     }
 
+    .btn-danger {
+      background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(220, 38, 38, 0.32);
+    }
+
     .btn-small {
       padding: 9px 12px;
       font-size: 0.86rem;
@@ -344,6 +350,10 @@
       border-radius: 11px;
       font-weight: 700;
       font-size: 0.9rem;
+    }
+
+    .player-chip.removable {
+      cursor: pointer;
     }
 
     .badge-host {
@@ -1220,6 +1230,20 @@
     </section>
   </div>
 
+  <div id="modalRemovePlayer" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 class="hero-title" style="margin:0;">Remove Player?</h3>
+      <p id="removePlayerPrompt" class="hero-sub" style="margin:0;">Do you want to remove this player from the game?</p>
+      <div id="removePlayerConfirmStep" class="status-banner hidden" style="margin-top:0;">
+        Please confirm: remove <strong id="removePlayerConfirmName"></strong> from the game?
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:4px;">
+        <button id="btnCancelRemovePlayer" class="btn btn-secondary btn-small">Exit</button>
+        <button id="btnConfirmRemovePlayer" class="btn btn-danger btn-small">Remove Player</button>
+      </div>
+    </div>
+  </div>
+
   <div id="modalDb" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3 class="hero-title" style="margin:0;">Firebase Realtime Database</h3>
@@ -1236,7 +1260,7 @@
 
   <script type="module">
     import { initializeApp, getApps, deleteApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-    import { getDatabase, ref, set, get, update, onValue, off } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+    import { getDatabase, ref, set, get, update, remove, onValue, off } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
     const DEFAULT_FIREBASE_CONFIG = {
       apiKey: "AIzaSyB9lxtI-AC_zUxq4_TWUCPqFODZpSrktN8",
@@ -1318,6 +1342,8 @@
     let seenLockKeys = new Set();
     let activeRowLockFlash = {}; // { [color]: { playerId, expiresAt } }
     let lockFlashClearTimer = null;
+    let pendingRemovalPlayerId = null;
+    let pendingRemovalConfirmed = false;
 
     function playTone(freq, duration = 0.08, type = 'triangle', gainVal = 0.08) {
       if (!soundEnabled) return;
@@ -1589,16 +1615,18 @@
       el.classList.remove('hidden');
     }
 
-    function inferLockerFromPlayers(room, color) {
+    function findCommittedLockerForRow(room, color) {
       const players = room.players || {};
       const order = room.playerOrder || Object.keys(players);
       for (const pid of order) {
         const p = players[pid];
         if (!p) continue;
         const arr = p.card && Array.isArray(p.card[color]) ? p.card[color] : [];
-        if (arr.includes('LOCK')) return pid;
+        if (arr.includes('LOCK') && (Boolean(p.doneMarking) || room.phase === 'waiting_roll' || room.status === 'finished')) {
+          return pid;
+        }
       }
-      return '';
+      return null;
     }
 
     function syncRowLockFlashes(room) {
@@ -1610,7 +1638,13 @@
 
       ['red', 'yellow', 'green', 'blue'].forEach((c) => {
         if (lockedRows[c]) {
-          const lockerId = lockedBy[c] || inferLockerFromPlayers(room, c);
+          const committedLockerId = findCommittedLockerForRow(room, c);
+          const fallbackLockerId = lockedBy[c] || '';
+          const isCommitted = Boolean(committedLockerId) || room.phase === 'waiting_roll' || room.status === 'finished';
+
+          if (!isCommitted) return;
+
+          const lockerId = committedLockerId || fallbackLockerId;
           const key = `${roomScope}:${c}`;
           if (!seenLockKeys.has(key)) {
             seenLockKeys.add(key);
@@ -1646,6 +1680,149 @@
       }
     }
 
+    function canHostRemovePlayer(targetPid) {
+      const room = state.roomData;
+      if (!room || !state.isHost) return false;
+      if (!targetPid || targetPid === state.myPlayerId || targetPid === room.hostId) return false;
+      return Boolean(room.players && room.players[targetPid]);
+    }
+
+    function openRemovePlayerModal(targetPid) {
+      const room = state.roomData;
+      const targetPlayer = room && room.players && room.players[targetPid];
+      if (!targetPlayer || !canHostRemovePlayer(targetPid)) return;
+
+      pendingRemovalPlayerId = targetPid;
+      pendingRemovalConfirmed = false;
+
+      document.getElementById('removePlayerPrompt').textContent =
+        `Do you want to exit or remove "${targetPlayer.name}" from the game?`;
+      document.getElementById('removePlayerConfirmName').textContent = targetPlayer.name;
+      document.getElementById('removePlayerConfirmStep').classList.add('hidden');
+      document.getElementById('btnConfirmRemovePlayer').textContent = 'Remove Player';
+      document.getElementById('modalRemovePlayer').classList.remove('hidden');
+    }
+
+    function closeRemovePlayerModal() {
+      pendingRemovalPlayerId = null;
+      pendingRemovalConfirmed = false;
+      document.getElementById('modalRemovePlayer').classList.add('hidden');
+    }
+
+    function attachLongPressForRemoval(el, targetPid, onTap) {
+      let pressTimer = null;
+      let longPressed = false;
+      const LONG_PRESS_MS = 1500;
+
+      const clearTimer = () => {
+        if (pressTimer) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+      };
+
+      el.addEventListener('pointerdown', (e) => {
+        if (!canHostRemovePlayer(targetPid)) return;
+        longPressed = false;
+        clearTimer();
+        pressTimer = setTimeout(() => {
+          longPressed = true;
+          e.preventDefault();
+          e.stopPropagation();
+          openRemovePlayerModal(targetPid);
+        }, LONG_PRESS_MS);
+      });
+
+      el.addEventListener('pointerup', clearTimer);
+      el.addEventListener('pointercancel', clearTimer);
+      el.addEventListener('pointerleave', clearTimer);
+      el.addEventListener('contextmenu', (e) => {
+        if (canHostRemovePlayer(targetPid)) {
+          e.preventDefault();
+        }
+      });
+
+      el.addEventListener('click', (e) => {
+        if (longPressed) {
+          longPressed = false;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        if (onTap) onTap(e);
+      });
+    }
+
+    async function removePlayerFromGame(targetPid) {
+      const room = state.roomData;
+      if (!room || !targetPid || !canHostRemovePlayer(targetPid)) return;
+
+      const oldOrder = room.playerOrder || [];
+      const removedIdx = oldOrder.indexOf(targetPid);
+      const nextOrder = oldOrder.filter((pid) => pid !== targetPid);
+
+      let nextTurnIndex = Number(room.turnIndex || 0);
+      if (nextOrder.length > 0) {
+        if (removedIdx !== -1 && removedIdx < nextTurnIndex) {
+          nextTurnIndex = Math.max(0, nextTurnIndex - 1);
+        }
+        nextTurnIndex = nextTurnIndex % nextOrder.length;
+      } else {
+        nextTurnIndex = 0;
+      }
+
+      if (state.viewingPlayerId === targetPid) {
+        state.viewingPlayerId = nextOrder[nextTurnIndex] || nextOrder[0] || state.myPlayerId;
+      }
+
+      if (state.mode === 'online' && fbReady && state.roomCode) {
+        const roomRef = ref(fbDb, `qwixxRooms/${state.roomCode}`);
+        await remove(ref(fbDb, `qwixxRooms/${state.roomCode}/players/${targetPid}`));
+        await update(roomRef, {
+          playerOrder: nextOrder,
+          turnIndex: nextTurnIndex
+        });
+
+        const freshSnap = await get(roomRef);
+        if (freshSnap.exists()) {
+          const fresh = freshSnap.val();
+          const fOrder = fresh.playerOrder || [];
+          const fPlayers = fresh.players || {};
+          if (fresh.status === 'playing' && fresh.phase === 'marking' && fOrder.length > 0) {
+            const allDone = fOrder.every((pid) => Boolean(fPlayers[pid]?.doneMarking));
+            if (allDone) {
+              const advancePatch = {
+                turnIndex: ((fresh.turnIndex || 0) + 1) % fOrder.length,
+                phase: 'waiting_roll'
+              };
+              fOrder.forEach((pid) => {
+                advancePatch[`players/${pid}/doneMarking`] = false;
+              });
+              await update(roomRef, advancePatch);
+            }
+          }
+        }
+        return;
+      }
+
+      const updatedRoom = JSON.parse(JSON.stringify(room));
+      delete updatedRoom.players[targetPid];
+      updatedRoom.playerOrder = nextOrder;
+      updatedRoom.turnIndex = nextTurnIndex;
+
+      if (updatedRoom.status === 'playing' && updatedRoom.phase === 'marking' && nextOrder.length > 0) {
+        if (nextOrder.every((pid) => updatedRoom.players[pid]?.doneMarking)) {
+          updatedRoom.turnIndex = (updatedRoom.turnIndex + 1) % nextOrder.length;
+          updatedRoom.phase = 'waiting_roll';
+          nextOrder.forEach((pid) => {
+            if (updatedRoom.players[pid]) updatedRoom.players[pid].doneMarking = false;
+          });
+        }
+      }
+
+      await persistRoom(updatedRoom);
+    }
+
     function renderLobby() {
       const room = state.roomData;
       if (!room) return;
@@ -1662,11 +1839,15 @@
         const p = room.players[pid];
         if (!p) return;
         const row = document.createElement('div');
-        row.className = 'player-chip';
+        const removable = canHostRemovePlayer(pid);
+        row.className = 'player-chip' + (removable ? ' removable' : '');
         row.innerHTML = `
           <span>${escapeHtml(p.name)} ${pid === state.myPlayerId && state.mode === 'online' ? '(You)' : ''}</span>
           ${pid === room.hostId ? '<span class="badge-host">Host</span>' : (p.isAI ? '<span class="badge-host">AI Bot</span>' : '')}
         `;
+        if (removable) {
+          attachLongPressForRemoval(row, pid);
+        }
         list.appendChild(row);
       });
 
@@ -1794,12 +1975,12 @@
           <span>${pid === activeId ? '🎲 ' : ''}${escapeHtml(p.name)} (${score})</span>
           ${statusIconHtml}
         `;
-        if (state.mode === 'local') {
-          pill.onclick = () => {
+        attachLongPressForRemoval(pill, pid, () => {
+          if (state.mode === 'local') {
             state.viewingPlayerId = pid;
             renderGame();
-          };
-        }
+          }
+        });
         pillsEl.appendChild(pill);
       });
 
@@ -2626,14 +2807,17 @@
 
     document.getElementById('btnStartGame').onclick = async () => {
       if (!state.roomData) return;
+      const order = state.roomData.playerOrder || [];
+      const randomTurnIndex = order.length > 0 ? Math.floor(Math.random() * order.length) : 0;
+
       if (state.mode === 'online' && fbReady && state.roomCode) {
         const roomRef = ref(fbDb, `qwixxRooms/${state.roomCode}`);
         const patch = {
           status: 'playing',
-          turnIndex: 0,
+          turnIndex: randomTurnIndex,
           phase: 'waiting_roll'
         };
-        (state.roomData.playerOrder || []).forEach((pid) => {
+        order.forEach((pid) => {
           patch[`players/${pid}/doneMarking`] = false;
         });
         await update(roomRef, patch);
@@ -2642,13 +2826,29 @@
 
       const room = JSON.parse(JSON.stringify(state.roomData));
       room.status = 'playing';
-      room.turnIndex = 0;
+      room.turnIndex = randomTurnIndex;
       room.phase = 'waiting_roll';
       if (state.mode === 'local') {
+        const activeId = room.playerOrder[randomTurnIndex];
         const firstHuman = room.playerOrder.find((pid) => !room.players[pid].isAI);
-        state.viewingPlayerId = firstHuman || room.playerOrder[0];
+        state.viewingPlayerId = !room.players[activeId]?.isAI ? activeId : (firstHuman || room.playerOrder[0]);
       }
       await persistRoom(room);
+    };
+
+    document.getElementById('btnCancelRemovePlayer').onclick = closeRemovePlayerModal;
+
+    document.getElementById('btnConfirmRemovePlayer').onclick = async () => {
+      if (!pendingRemovalPlayerId) return;
+      if (!pendingRemovalConfirmed) {
+        pendingRemovalConfirmed = true;
+        document.getElementById('removePlayerConfirmStep').classList.remove('hidden');
+        document.getElementById('btnConfirmRemovePlayer').textContent = 'Confirm Remove';
+        return;
+      }
+      const targetId = pendingRemovalPlayerId;
+      closeRemovePlayerModal();
+      await removePlayerFromGame(targetId);
     };
 
     document.getElementById('btnCopyLink').onclick = async () => {
@@ -2686,6 +2886,7 @@
         clearTimeout(lockFlashClearTimer);
         lockFlashClearTimer = null;
       }
+      closeRemovePlayerModal();
       seenLockKeys.clear();
       activeRowLockFlash = {};
       state.roomData = null;
