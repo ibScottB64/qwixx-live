@@ -423,12 +423,13 @@
 
     .player-pills {
       display: flex;
+      flex-wrap: wrap;
       gap: 6px;
-      overflow-x: auto;
     }
 
     .p-pill {
-      flex: 1 0 auto;
+      flex: 1 1 calc(50% - 3px);
+      min-width: 112px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -461,6 +462,42 @@
     .p-pill.is-pending {
       border-color: rgba(251, 191, 36, 0.45);
       color: #fef3c7;
+    }
+
+    .p-pill.lock-flash-red {
+      animation: pillFlashRed 0.75s ease-in-out 6;
+    }
+
+    .p-pill.lock-flash-yellow {
+      animation: pillFlashYellow 0.75s ease-in-out 6;
+    }
+
+    .p-pill.lock-flash-green {
+      animation: pillFlashGreen 0.75s ease-in-out 6;
+    }
+
+    .p-pill.lock-flash-blue {
+      animation: pillFlashBlue 0.75s ease-in-out 6;
+    }
+
+    @keyframes pillFlashRed {
+      0%, 100% { background: rgba(15, 23, 42, 0.65); border-color: #ef4444; color: #fff; }
+      50% { background: rgba(220, 38, 38, 0.55); border-color: #fca5a5; color: #fff; transform: scale(1.03); }
+    }
+
+    @keyframes pillFlashYellow {
+      0%, 100% { background: rgba(15, 23, 42, 0.65); border-color: #eab308; color: #fff; }
+      50% { background: rgba(234, 179, 8, 0.55); border-color: #fef08a; color: #fff; transform: scale(1.03); }
+    }
+
+    @keyframes pillFlashGreen {
+      0%, 100% { background: rgba(15, 23, 42, 0.65); border-color: #22c55e; color: #fff; }
+      50% { background: rgba(22, 163, 74, 0.55); border-color: #86efac; color: #fff; transform: scale(1.03); }
+    }
+
+    @keyframes pillFlashBlue {
+      0%, 100% { background: rgba(15, 23, 42, 0.65); border-color: #3b82f6; color: #fff; }
+      50% { background: rgba(37, 99, 235, 0.55); border-color: #93c5fd; color: #fff; transform: scale(1.03); }
     }
 
     .pill-status-icon {
@@ -644,6 +681,23 @@
     .qx-row.yellow { background: var(--qx-yellow); }
     .qx-row.green { background: var(--qx-green); }
     .qx-row.blue { background: var(--qx-blue); }
+
+    .qx-row.lock-flashing {
+      animation: rowLockFlash 0.75s ease-in-out 6;
+    }
+
+    @keyframes rowLockFlash {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+        filter: brightness(1);
+        transform: scale(1);
+      }
+      50% {
+        box-shadow: 0 0 0 3px #ffffff, 0 0 18px rgba(255, 255, 255, 0.95);
+        filter: brightness(1.28);
+        transform: scale(1.015);
+      }
+    }
 
     .qx-cell {
       aspect-ratio: 1 / 1.15;
@@ -1261,6 +1315,8 @@
     let audioCtx = null;
     let gameOverSoundPlayed = false;
     let aiTimer = null;
+    let seenLockKeys = new Set();
+    let activeRowLockFlash = {}; // { [color]: { playerId, expiresAt } }
 
     function playTone(freq, duration = 0.08, type = 'triangle', gainVal = 0.08) {
       if (!soundEnabled) return;
@@ -1386,6 +1442,7 @@
         rollId: 0,
         dice: { w1: 1, w2: 2, red: 3, yellow: 4, green: 5, blue: 6 },
         lockedRows: { red: false, yellow: false, green: false, blue: false },
+        lockedBy: {},
         playerOrder: [hostId],
         players: {
           [hostId]: { id: hostId, name: hostName, doneMarking: false, card: freshCard() }
@@ -1531,6 +1588,42 @@
       el.classList.remove('hidden');
     }
 
+    function syncRowLockFlashes(room) {
+      const now = Date.now();
+      let triggeredAny = false;
+      const lockedRows = room.lockedRows || {};
+      const lockedBy = room.lockedBy || {};
+
+      ['red', 'yellow', 'green', 'blue'].forEach((c) => {
+        if (lockedRows[c]) {
+          const lockerId = lockedBy[c] || '';
+          const key = `${room.code || 'local'}:${c}:${lockerId}`;
+          if (!seenLockKeys.has(key)) {
+            seenLockKeys.add(key);
+            activeRowLockFlash[c] = {
+              playerId: lockerId,
+              expiresAt: now + 4500
+            };
+            triggeredAny = true;
+          }
+        }
+      });
+
+      Object.keys(activeRowLockFlash).forEach((c) => {
+        if (activeRowLockFlash[c].expiresAt <= now) {
+          delete activeRowLockFlash[c];
+        }
+      });
+
+      if (triggeredAny) {
+        setTimeout(() => {
+          if (state.roomData && state.roomData.status === 'playing') {
+            renderGame();
+          }
+        }, 4550);
+      }
+    }
+
     function renderLobby() {
       const room = state.roomData;
       if (!room) return;
@@ -1597,6 +1690,7 @@
 
       gameOverSoundPlayed = false;
       showView('viewGame');
+      syncRowLockFlashes(room);
 
       const order = room.playerOrder || [];
       const activeId = order[room.turnIndex % order.length];
@@ -1644,6 +1738,14 @@
         roleBadge.className = 'role-badge watcher';
       }
 
+      const now = Date.now();
+      const playerFlashColorById = {};
+      Object.entries(activeRowLockFlash).forEach(([col, info]) => {
+        if (info.expiresAt > now && info.playerId) {
+          playerFlashColorById[info.playerId] = col;
+        }
+      });
+
       const pillsEl = document.getElementById('playerPills');
       pillsEl.innerHTML = '';
 
@@ -1657,11 +1759,13 @@
           ? `<span class="pill-status-icon">${isDone ? '✅' : '⏳'}</span>`
           : `<span class="done-dot ${isDone ? 'ready' : ''}"></span>`;
 
+        const flashCol = playerFlashColorById[pid];
         const pill = document.createElement('div');
         pill.className = 'p-pill' +
           (pid === activeId ? ' active-turn' : '') +
           (pid === currentViewerId ? ' viewing' : '') +
-          (showMarkingStatus ? (isDone ? ' is-done' : ' is-pending') : '');
+          (showMarkingStatus ? (isDone ? ' is-done' : ' is-pending') : '') +
+          (flashCol ? ` lock-flash-${flashCol}` : '');
         const score = computePlayerScore(p.card);
         pill.innerHTML = `
           <span>${pid === activeId ? '🎲 ' : ''}${escapeHtml(p.name)} (${score})</span>
@@ -1739,8 +1843,9 @@
           ? Math.max(...markedArr.map((n) => rowDef.nums.indexOf(n)))
           : -1;
 
+        const isFlashing = Boolean(activeRowLockFlash[c] && activeRowLockFlash[c].expiresAt > now);
         const rowDiv = document.createElement('div');
-        rowDiv.className = `qx-row ${c}`;
+        rowDiv.className = `qx-row ${c}` + (isFlashing ? ' lock-flashing' : '');
 
         rowDef.nums.forEach((num, idx) => {
           const btn = document.createElement('button');
@@ -1908,7 +2013,6 @@
       }
     }
 
-    // --- SOLO AI ENGINE (LOCAL MODE) ---
     function evaluateAiMove(card, color, num, idx) {
       const marked = card[color] || [];
       const rightmostIdx = marked.length
@@ -1919,14 +2023,15 @@
         : -1;
       const skipped = idx - rightmostIdx - 1;
       let score = 20 - skipped * 6;
-      if (idx === 10 && marked.length >= 5) score += 28; // Locking bonus
-      if (marked.length >= 3 && idx >= 8) score += 8; // Pushing toward lock
+      if (idx === 10 && marked.length >= 5) score += 28;
+      if (marked.length >= 3 && idx >= 8) score += 8;
       return score;
     }
 
     function executeAiTurn(aiId) {
       const room = JSON.parse(JSON.stringify(state.roomData));
       if (!room || room.status !== 'playing') return;
+      if (!room.lockedBy) room.lockedBy = {};
 
       const order = room.playerOrder || [];
       const activeId = order[room.turnIndex % order.length];
@@ -1945,7 +2050,6 @@
         const card = normalizeCard(aiPlayer.card);
         let madeMove = false;
 
-        // 1. Evaluate White dice option
         let bestWhite = null;
         ROW_DEFS.forEach((row) => {
           const c = row.color;
@@ -1969,11 +2073,11 @@
           if (bestWhite.idx === 10) {
             card[bestWhite.color].push('LOCK');
             room.lockedRows[bestWhite.color] = true;
+            room.lockedBy[bestWhite.color] = aiId;
           }
           madeMove = true;
         }
 
-        // 2. If active roller, evaluate Colored die + White die option
         if (isRoller) {
           let bestColor = null;
           ROW_DEFS.forEach((row) => {
@@ -2002,6 +2106,7 @@
             if (bestColor.idx === 10) {
               card[bestColor.color].push('LOCK');
               room.lockedRows[bestColor.color] = true;
+              room.lockedBy[bestColor.color] = aiId;
             }
             madeMove = true;
           }
@@ -2130,6 +2235,7 @@
 
     function handleCellClick(color, num, isFinalNumber) {
       const room = state.roomData;
+      if (!room.lockedBy) room.lockedBy = {};
       const order = room.playerOrder;
       const activeId = order[room.turnIndex % order.length];
       const currentViewerId = state.mode === 'local' ? state.viewingPlayerId : state.myPlayerId;
@@ -2151,6 +2257,7 @@
       if (isFinalNumber) {
         player.card[color].push('LOCK');
         room.lockedRows[color] = true;
+        room.lockedBy[color] = currentViewerId;
       }
 
       state.hasLocalDraft = true;
@@ -2194,6 +2301,7 @@
         ['red', 'yellow', 'green', 'blue'].forEach((c) => {
           if (myCard[c].includes('LOCK')) {
             myUpdates[`lockedRows/${c}`] = true;
+            myUpdates[`lockedBy/${c}`] = myId;
           }
         });
 
@@ -2234,6 +2342,7 @@
       }
 
       const room = JSON.parse(JSON.stringify(state.roomData));
+      if (!room.lockedBy) room.lockedBy = {};
       const order = room.playerOrder;
       const activeId = order[room.turnIndex % order.length];
       const currentViewerId = state.viewingPlayerId || activeId;
@@ -2243,6 +2352,13 @@
       if (isRoller && !madeMove) {
         room.players[currentViewerId].card.penalties = (room.players[currentViewerId].card.penalties || 0) + 1;
       }
+
+      ['red', 'yellow', 'green', 'blue'].forEach((c) => {
+        if ((room.players[currentViewerId].card[c] || []).includes('LOCK')) {
+          room.lockedRows[c] = true;
+          room.lockedBy[c] = currentViewerId;
+        }
+      });
 
       room.players[currentViewerId].doneMarking = true;
       state.hasLocalDraft = false;
@@ -2541,6 +2657,8 @@
         clearTimeout(aiTimer);
         aiTimer = null;
       }
+      seenLockKeys.clear();
+      activeRowLockFlash = {};
       state.roomData = null;
       state.roomCode = null;
       state.lastAnimatedRollId = null;
