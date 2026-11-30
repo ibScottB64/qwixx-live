@@ -692,6 +692,12 @@
     .qx-row.green { background: var(--qx-green); }
     .qx-row.blue { background: var(--qx-blue); }
 
+    .qx-row.row-locked {
+      outline: 2.5px solid #ffffff;
+      outline-offset: 1px;
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85), 0 0 14px rgba(255, 255, 255, 0.55);
+    }
+
     .qx-row.lock-flashing {
       animation: rowLockFlash 0.75s ease-in-out 6;
     }
@@ -1069,6 +1075,12 @@
     .mini-qx-row.green { background: var(--qx-green); }
     .mini-qx-row.blue { background: var(--qx-blue); }
 
+    .mini-qx-row.row-locked {
+      outline: 2px solid #ffffff;
+      outline-offset: 1px;
+      box-shadow: 0 0 0 1.5px rgba(251, 191, 36, 0.85), 0 0 10px rgba(255, 255, 255, 0.5);
+    }
+
     .mini-qx-cell {
       aspect-ratio: 1 / 1.05;
       border-radius: 4px;
@@ -1107,6 +1119,13 @@
       font-size: 0.72rem;
       color: var(--text-muted);
       font-weight: 700;
+    }
+
+    .gameover-actions {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
     }
   </style>
 </head>
@@ -1224,7 +1243,8 @@
       <p id="gameOverReason" class="hero-sub" style="text-align:center; margin-bottom:4px;">Two rows locked!</p>
       <p class="hero-sub" style="text-align:center; font-size:0.74rem; margin-bottom:10px;">Tap any player to view their scorecard</p>
       <div id="standingsList" class="standings-list"></div>
-      <div style="margin-top:12px;">
+      <div class="gameover-actions">
+        <button id="btnReplay" class="btn btn-green">🔁 Replay</button>
         <button id="btnPlayAgain" class="btn btn-primary">🔄 Back to Home</button>
       </div>
     </section>
@@ -1233,7 +1253,7 @@
   <div id="modalRemovePlayer" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3 class="hero-title" style="margin:0;">Remove Player?</h3>
-      <p id="removePlayerPrompt" class="hero-sub" style="margin:0;">Do you want to remove this player from the game?</p>
+      <p id="removePlayerPrompt" class="hero-sub" style="margin:0;">Do you want to exit or remove this player from the game?</p>
       <div id="removePlayerConfirmStep" class="status-banner hidden" style="margin-top:0;">
         Please confirm: remove <strong id="removePlayerConfirmName"></strong> from the game?
       </div>
@@ -2047,9 +2067,12 @@
           ? Math.max(...markedArr.map((n) => rowDef.nums.indexOf(n)))
           : -1;
 
+        const rowLocked = Boolean(room.lockedRows && room.lockedRows[c]);
         const isFlashing = Boolean(activeRowLockFlash[c] && activeRowLockFlash[c].expiresAt > now);
         const rowDiv = document.createElement('div');
-        rowDiv.className = `qx-row ${c}` + (isFlashing ? ' lock-flashing' : '');
+        rowDiv.className = `qx-row ${c}` +
+          (rowLocked ? ' row-locked' : '') +
+          (isFlashing ? ' lock-flashing' : '');
 
         rowDef.nums.forEach((num, idx) => {
           const btn = document.createElement('button');
@@ -2073,7 +2096,6 @@
 
         const lockBtn = document.createElement('div');
         lockBtn.className = 'qx-cell lock-cell';
-        const rowLocked = room.lockedRows && room.lockedRows[c];
         if (markedArr.includes('LOCK')) lockBtn.classList.add('marked');
         lockBtn.textContent = rowLocked ? '🔒' : '🔓';
         rowDiv.appendChild(lockBtn);
@@ -2127,8 +2149,9 @@
         const rightmostIdx = markedArr.length
           ? Math.max(...markedArr.map((n) => rowDef.nums.indexOf(n)))
           : -1;
+        const rowLocked = Boolean(roomLockedRows && roomLockedRows[c]);
 
-        rowsHtml += `<div class="mini-qx-row ${c}">`;
+        rowsHtml += `<div class="mini-qx-row ${c}${rowLocked ? ' row-locked' : ''}">`;
         rowDef.nums.forEach((num, idx) => {
           const isMarked = markedArr.includes(num);
           const isSkipped = !isMarked && idx < rightmostIdx;
@@ -2136,7 +2159,6 @@
           rowsHtml += `<div class="mini-qx-cell ${cls}">${num}</div>`;
         });
         const lockMarked = markedArr.includes('LOCK') ? 'marked' : '';
-        const rowLocked = roomLockedRows && roomLockedRows[c];
         rowsHtml += `<div class="mini-qx-cell ${lockMarked}">${rowLocked ? '🔒' : '🔓'}</div>`;
         rowsHtml += '</div>';
       });
@@ -2432,7 +2454,7 @@
       if (state.mode === 'local') {
         const activeId = room.playerOrder[room.turnIndex % room.playerOrder.length];
         const firstHuman = room.playerOrder.find((pid) => !room.players[pid].isAI);
-        state.viewingPlayerId = !room.players[activeId].isAI ? activeId : (firstHuman || activeId);
+        state.viewingPlayerId = !room.players[activeId]?.isAI ? activeId : (firstHuman || activeId);
       }
       await persistRoom(room);
     }
@@ -2594,7 +2616,7 @@
         });
         const nextActiveId = order[room.turnIndex];
         const firstHuman = order.find((pid) => !room.players[pid].isAI);
-        state.viewingPlayerId = !room.players[nextActiveId].isAI ? nextActiveId : (firstHuman || nextActiveId);
+        state.viewingPlayerId = !room.players[nextActiveId]?.isAI ? nextActiveId : (firstHuman || nextActiveId);
       }
 
       await persistRoom(room);
@@ -2604,6 +2626,23 @@
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let out = '';
       for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function rematchCodeForRoom(baseCode) {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const seedStr = String(baseCode || 'QWXX') + ':REMATCH';
+      let hash = 2166136261;
+      for (let i = 0; i < seedStr.length; i++) {
+        hash ^= seedStr.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      let out = '';
+      let val = hash >>> 0;
+      for (let i = 0; i < 4; i++) {
+        out += chars[val % chars.length];
+        val = Math.imul(val ^ (val >>> 13), 1597334677) >>> 0;
+      }
       return out;
     }
 
@@ -2873,7 +2912,7 @@
       document.getElementById('btnSound').textContent = soundEnabled ? '🔊' : '🔇';
     };
 
-    const resetToHome = () => {
+    const cleanupGameSession = () => {
       if (roomUnsub) {
         roomUnsub();
         roomUnsub = null;
@@ -2889,16 +2928,95 @@
       closeRemovePlayerModal();
       seenLockKeys.clear();
       activeRowLockFlash = {};
-      state.roomData = null;
-      state.roomCode = null;
       state.lastAnimatedRollId = null;
+      state.turnBaseline = null;
+      state.usedWhiteAction = false;
+      state.usedColorAction = false;
       state.hasLocalDraft = false;
       gameOverSoundPlayed = false;
+    };
+
+    const resetToHome = () => {
+      cleanupGameSession();
+      state.mode = 'home';
+      state.roomData = null;
+      state.roomCode = null;
+      state.isHost = false;
       showView('viewHome');
     };
 
     document.getElementById('btnLeave').onclick = resetToHome;
     document.getElementById('btnPlayAgain').onclick = resetToHome;
+
+    document.getElementById('btnReplay').onclick = async () => {
+      const prevRoom = state.roomData;
+      if (!prevRoom) {
+        resetToHome();
+        return;
+      }
+
+      if (state.mode === 'online' && fbReady && state.roomCode) {
+        const nextCode = rematchCodeForRoom(prevRoom.code || state.roomCode);
+        const hostId = prevRoom.hostId || state.myPlayerId;
+        const hostName = prevRoom.players?.[hostId]?.name || getPlayerName();
+
+        try {
+          const nextRef = ref(fbDb, `qwixxRooms/${nextCode}`);
+          const snap = await get(nextRef);
+          if (!snap.exists()) {
+            const freshRoom = createInitialRoom(nextCode, hostId, hostName);
+            await set(nextRef, freshRoom);
+          }
+        } catch (_) {}
+
+        cleanupGameSession();
+        state.mode = 'home';
+        state.roomData = null;
+        state.roomCode = null;
+        state.isHost = false;
+        document.getElementById('inputRoomCode').value = nextCode;
+        showView('viewHome');
+        setHomeStatus(`Replay room code ${nextCode} ready! Tap Join to enter.`, true);
+        return;
+      }
+
+      const freshLocalRoom = createInitialRoom('LOCAL', prevRoom.hostId || 'local_1', prevRoom.players?.[prevRoom.hostId || 'local_1']?.name || getPlayerName());
+      const order = prevRoom.playerOrder || [];
+      freshLocalRoom.playerOrder = [...order];
+      freshLocalRoom.players = {};
+      order.forEach((pid) => {
+        const oldP = prevRoom.players?.[pid];
+        if (oldP) {
+          freshLocalRoom.players[pid] = {
+            id: oldP.id,
+            name: oldP.name,
+            ...(oldP.isAI ? { isAI: true } : {}),
+            doneMarking: false,
+            card: freshCard()
+          };
+        }
+      });
+      if (!freshLocalRoom.players[freshLocalRoom.hostId]) {
+        freshLocalRoom.players[freshLocalRoom.hostId] = {
+          id: freshLocalRoom.hostId,
+          name: getPlayerName(),
+          doneMarking: false,
+          card: freshCard()
+        };
+        if (!freshLocalRoom.playerOrder.includes(freshLocalRoom.hostId)) {
+          freshLocalRoom.playerOrder.unshift(freshLocalRoom.hostId);
+        }
+      }
+
+      cleanupGameSession();
+      state.mode = 'local';
+      state.roomCode = 'LOCAL';
+      state.myPlayerId = freshLocalRoom.hostId;
+      state.viewingPlayerId = freshLocalRoom.hostId;
+      state.isHost = true;
+      state.roomData = freshLocalRoom;
+      renderLobby();
+    };
 
     const modalDb = document.getElementById('modalDb');
     const txtConfig = document.getElementById('textareaFbConfig');
